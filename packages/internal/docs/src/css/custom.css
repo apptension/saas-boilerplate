@@ -3469,5 +3469,7 @@ html[data-theme='dark'] .section-divider::after {
 }
 
 aside > div:first-child  {
-    height: unset;
+  height: unset;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
