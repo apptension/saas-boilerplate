@@ -157,6 +157,7 @@ class TenantMembershipRoleType(DjangoObjectType):
 class TenantMembershipType(DjangoObjectType):
     id = graphene.ID(required=True)
     invitation_accepted = graphene.Boolean()
+    invitation_accepted_at = graphene.DateTime()
     user_id = graphene.ID()
     invitee_email_address = graphene.String()
     invitation_token = graphene.String()
@@ -175,6 +176,7 @@ class TenantMembershipType(DjangoObjectType):
             "id",
             "role",
             "invitation_accepted",
+            "invitation_accepted_at",
             "user_id",
             "invitee_email_address",
             "invitation_token",
@@ -216,6 +218,10 @@ class TenantMembershipType(DjangoObjectType):
     @staticmethod
     def resolve_avatar(parent, info):
         return get_user_avatar_url(parent.user) if parent.user else None
+
+    @staticmethod
+    def resolve_invitation_accepted_at(parent, info):
+        return parent.invitation_accepted_at
 
     @staticmethod
     def resolve_user_id(parent, info):
