@@ -89,7 +89,7 @@ jobs:
 
       - name: Generate GraphQL client
         shell: bash
-        # generate-types clears __generated first, so a committed file codegen no longer writes shows up as deleted.
+        # generate-types removes files codegen no longer writes, so a stale committed file shows up as deleted.
         run: pnpm nx run webapp-api-client:graphql:generate-types
 
       - name: Check generated GraphQL client is committed
