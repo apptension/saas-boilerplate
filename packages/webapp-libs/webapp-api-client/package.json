@@ -26,6 +26,7 @@
     "@graphql-codegen/typescript-graphql-request": "^5.0.0",
     "@graphql-codegen/typescript-operations": "^4.0.1",
     "@graphql-tools/merge": "^9.0.1",
+    "@parcel/watcher": "^2.6.0",
     "@types/apollo-upload-client": "^17.0.5",
     "dotenv": "^16.4.5",
     "fs-extra": "^11.2.0",
