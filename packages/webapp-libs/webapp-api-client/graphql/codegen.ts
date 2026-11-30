@@ -23,6 +23,14 @@ const codegenConfigs = webappLibs
 
 const config: CodegenConfig = {
   overwrite: true,
+  // Post-process every write, so `generate-types` and `generate-types:watch` produce the same files
+  // and the CI drift check passes for output from either.
+  hooks: {
+    afterAllFileWrite: [
+      `node ${path.resolve(__dirname, '../scripts/remove-duplicate-types.js')}`,
+      `node ${path.resolve(__dirname, '../scripts/patch-gql.js')}`,
+    ],
+  },
   ignoreNoDocuments: true,
   parserOptions: {
     plugins: [
