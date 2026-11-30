@@ -73,6 +73,35 @@ jobs:
         with:
           projectBaseDir: packages/webapp
 
+  graphql-codegen:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v3
+      - uses: ./.github/workflows/actions/setup
+        with:
+          node-version: 22
+
+      - shell: bash
+        run: pnpm install
+          --include-workspace-root
+          --frozen-lockfile
+          --filter=webapp...
+
+      - name: Generate GraphQL client
+        shell: bash
+        run: pnpm nx run webapp-api-client:graphql:generate-types
+
+      - name: Check generated GraphQL client is committed
+        shell: bash
+        run: |
+          generated=packages/webapp-libs/webapp-api-client/src/graphql/__generated
+          if [ -n "$(git status --porcelain -- "$generated")" ]; then
+            git status --short -- "$generated"
+            git diff -- "$generated"
+            echo "::error::$generated differs from the codegen output. Run 'pnpm nx run webapp-api-client:graphql:generate-types' and commit the result; do not edit these files by hand."
+            exit 1
+          fi
+
   list-libs:
     runs-on: ubuntu-24.04
     outputs:
