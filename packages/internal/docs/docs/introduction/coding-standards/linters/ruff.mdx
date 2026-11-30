@@ -17,6 +17,7 @@ Additionally, Ruff's speed allows it to execute multiple linting rules much fast
 ## Configuration
 
 Ruff is configured via `pyproject.toml` file inside the `backend` package.
+The Ruff version is pinned there, so a lock refresh cannot change it. `pnpm nx run backend:test` runs `ruff check .` first and fails on any violation.
 To learn how to configure Ruff on your own and customize the config file, please refer to [Ruff's Configuration docs section](https://docs.astral.sh/ruff/configuration/).
 The following rules are configured out-of-the-box:
 

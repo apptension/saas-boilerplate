@@ -6,3 +6,5 @@
 /.nx/cache
 
 /packages/backend/templates
+
+/packages/webapp-libs/webapp-api-client/src/graphql/__generated
