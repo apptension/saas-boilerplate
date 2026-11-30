@@ -58,6 +58,11 @@ pnpm nx run webapp-api-client:graphql:generate-types
 Always run both commands after modifying backend queries/mutations.
 :::
 
+:::caution
+Commit the files `generate-types` writes to `src/graphql/__generated/`, and never edit them by hand.
+The `graphql-codegen` job in the Webapp CI workflow regenerates them from the committed schema and fails when the result differs from the commit.
+:::
+
 ---
 
 ## Key Files
