@@ -89,7 +89,10 @@ jobs:
 
       - name: Generate GraphQL client
         shell: bash
-        run: pnpm nx run webapp-api-client:graphql:generate-types
+        # Start from an empty directory, so a committed file codegen no longer writes shows up as deleted.
+        run: |
+          rm -rf packages/webapp-libs/webapp-api-client/src/graphql/__generated
+          pnpm nx run webapp-api-client:graphql:generate-types
 
       - name: Check generated GraphQL client is committed
         shell: bash
