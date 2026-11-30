@@ -27,8 +27,8 @@ const config: CodegenConfig = {
   // and the CI drift check passes for output from either.
   hooks: {
     afterAllFileWrite: [
-      `node ${path.resolve(__dirname, '../scripts/remove-duplicate-types.js')}`,
-      `node ${path.resolve(__dirname, '../scripts/patch-gql.js')}`,
+      `node "${path.resolve(__dirname, '../scripts/remove-duplicate-types.js')}"`,
+      `node "${path.resolve(__dirname, '../scripts/patch-gql.js')}"`,
     ],
   },
   ignoreNoDocuments: true,
