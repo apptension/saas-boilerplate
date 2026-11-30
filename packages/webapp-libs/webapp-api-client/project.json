@@ -12,7 +12,11 @@
       },
       "configurations": {
         "generate-types": {
-          "commands": ["pnpm run graphql-codegen -c ./graphql/codegen.ts"]
+          "commands": [
+            "node -e \"require('fs').rmSync('src/graphql/__generated', { recursive: true, force: true })\"",
+            "pnpm run graphql-codegen -c ./graphql/codegen.ts"
+          ],
+          "parallel": false
         },
         "generate-types:watch": {
           "commands": ["pnpm run graphql-codegen -w -c ./graphql/codegen.ts"]
