@@ -22,7 +22,7 @@ class TestContentfulSync:
         mock_item_content_type = ContentType()
         mock_item_content_type.id = 'mockContentfulItem'
 
-        Entry = mocker.patch('contentful.Entry')
+        Entry = mocker.patch('contentful.Entry', side_effect=mocker.Mock)
 
         def factory(entry_id: str):
             entry = Entry()
@@ -45,6 +45,23 @@ class TestContentfulSync:
         entry_instance = db_session.get(MockContentfulItem, entry_id)
         assert entry_instance.fields == entry.fields()
         assert entry_instance.is_published
+
+    def test_sync_advances_by_the_number_of_entries_returned(self, contentful_sync, db_session, entry_factory, mocker):
+        entries = [entry_factory(f'mock-entry-{i}') for i in range(3)]
+        contentful_sync.client.content_types.return_value = [entries[0].content_type]
+
+        def fetch_page(query):
+            skip = query['skip']
+            return entries[skip:skip + query['limit']]
+
+        contentful_sync.client.entries.side_effect = fetch_page
+        merge = mocker.spy(db_session, 'merge')
+
+        contentful_sync.sync()
+
+        assert merge.call_count == len(entries)
+        assert [call.args[0]['skip'] for call in contentful_sync.client.entries.call_args_list] == [0, len(entries)]
+
 
     def test_unknown_items_marked_as_unpublished(self, contentful_sync, db_session: Session, entry_factory):
         old_entry_id = 'old-entry-1'
