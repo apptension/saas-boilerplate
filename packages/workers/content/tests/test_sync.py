@@ -62,7 +62,6 @@ class TestContentfulSync:
         assert merge.call_count == len(entries)
         assert [call.args[0]['skip'] for call in contentful_sync.client.entries.call_args_list] == [0, len(entries)]
 
-
     def test_unknown_items_marked_as_unpublished(self, contentful_sync, db_session: Session, entry_factory):
         old_entry_id = 'old-entry-1'
         db_session.add(MockContentfulItem(id=old_entry_id, fields={}, is_published=True))
