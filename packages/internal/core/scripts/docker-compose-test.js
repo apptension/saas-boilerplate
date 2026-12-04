@@ -6,6 +6,7 @@
 
 const { spawn } = require('node:child_process');
 const crypto = require('node:crypto');
+const os = require('node:os');
 const path = require('node:path');
 
 const rootDir = path.resolve(__dirname, '../../../..');
@@ -59,30 +60,36 @@ async function main([name, ...runArgs]) {
     ...composeFiles(rootDir, process.env).flatMap((file) => ['-f', file]),
   ];
 
-  let interrupted = false;
+  let interruptedBy = null;
   const run = spawn(
     'docker',
     [...compose, 'run', '--rm', '--build', ...runArgs],
     { stdio: 'inherit' },
   );
+  // Nx runs the command in a pseudo-terminal: on Ctrl-C it sends SIGTERM, then
+  // exits and closes that terminal, which sends SIGHUP.
   const onSignal = (signal) => {
-    interrupted = true;
+    interruptedBy ??= signal;
     if (run.exitCode === null) {
       run.kill(signal);
     }
   };
   process.on('SIGINT', onSignal);
   process.on('SIGTERM', onSignal);
+  process.on('SIGHUP', onSignal);
 
   const runCode = await waitFor(run);
   const downCode = await waitFor(
     spawn('docker', [...compose, 'down', '--volumes', '--remove-orphans'], {
-      stdio: 'inherit',
+      // Its own process group, so a second Ctrl-C or the closed terminal cannot
+      // stop the cleanup. Windows opens a new console for a detached child.
+      detached: process.platform !== 'win32',
+      stdio: interruptedBy ? 'ignore' : 'inherit',
     }),
   );
 
-  if (interrupted) {
-    return 130;
+  if (interruptedBy) {
+    return 128 + os.constants.signals[interruptedBy];
   }
   return runCode !== 0 ? runCode : downCode;
 }
