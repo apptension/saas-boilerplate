@@ -41,6 +41,14 @@
       },
       "dependsOn": ["setup"]
     },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "color": true,
+        "cwd": "packages/internal/core",
+        "command": "node --test scripts/docker-compose-test.test.js"
+      }
+    },
     "docker-compose:down": {
       "executor": "nx:run-commands",
       "options": {
