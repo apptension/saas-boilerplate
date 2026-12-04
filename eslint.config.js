@@ -106,9 +106,11 @@ module.exports = [
   },
   // Errors, not warnings, so lint fails on them and eslint-suppressions.json can record them
   {
-    files: ['**/*.ts', '**/*.tsx'],
+    files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx'],
     rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-non-null-assertion': 'error',
+      '@typescript-eslint/no-unused-vars': 'error',
       'import/no-duplicates': 'error',
     },
   },

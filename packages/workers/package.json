@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "stop-task-scheduling-executions": "/bin/bash ./scripts/stop-task-scheduling-executions.sh",
-    "lint:js": "eslint .",
+    "lint:js": "eslint . --max-warnings=0",
     "sls": "sls",
     "serverless": "serverless",
     "diff": "echo 'no-diff-available'"
