@@ -10,10 +10,14 @@ volumes:
 
 services:
   db:
+    ports:
+      - "5432:5432"
     volumes:
       - web_backend_db_data:/var/lib/postgresql/data
 
   backend:
+    ports:
+      - "5001:5001"
     volumes:
       - ./packages/webapp-libs/webapp-emails/build/email-renderer/:/app/scripts/runtime/email/renderer:ro
       - ./packages/backend/:/app
@@ -76,11 +80,13 @@ services:
       - '3005:3005'
 
   redis:
+    ports:
+      - '6379:6379'
     volumes:
       - redis_cache:/data
 
   flower:
-    image: '${PROJECT_NAME}/backend'
+    image: '${COMPOSE_PROJECT_NAME}-backend'
     command: ['./scripts/runtime/run_local_celery_flower.sh']
     env_file:
       - ./packages/backend/.env
@@ -112,6 +118,15 @@ services:
       - db
     links:
       - db
+
+  stripemock:
+    ports:
+      - "12111:12111"
+      - "12112:12112"
+
+  mcp-server:
+    ports:
+      - "4000:4000"
 
   mailcatcher:
     image: sj26/mailcatcher:v0.9.0

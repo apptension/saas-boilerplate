@@ -39,9 +39,9 @@
       "executor": "nx:run-commands",
       "options": {
         "color": true,
-        "command": "docker compose run --rm -T backend ./scripts/runtime/run_tests.sh"
+        "command": "node packages/internal/core/scripts/docker-compose-test.js backend -T backend ./scripts/runtime/run_tests.sh"
       },
-      "dependsOn": ["compose-build-image"]
+      "dependsOn": ["setup", "build-email-renderer"]
     },
     "remote-shell": {
       "executor": "nx:run-commands",
