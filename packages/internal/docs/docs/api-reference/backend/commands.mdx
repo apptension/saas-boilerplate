@@ -21,8 +21,8 @@ Builds a backend Docker image by running `docker compose build backend`.
 
 Runs tests (`scripts/run_tests.sh` script) inside Docker container using `docker compose`.
 The run uses its own Compose project (`docker-compose.yml` plus `docker-compose.test.yml`), which publishes no host
-ports, so it works beside the dev stack and other checkouts. The script removes that project's containers and volumes
-when the run ends, pass or fail.
+ports, so it works beside the dev stack and other checkouts. `packages/internal/core/scripts/docker-compose-test.js`
+starts the run and removes that project's containers and volumes when the run ends: pass, fail or Ctrl-C.
 
 ---
 

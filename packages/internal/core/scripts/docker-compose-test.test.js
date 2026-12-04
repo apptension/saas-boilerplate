@@ -19,8 +19,14 @@ case " $* " in
 esac
 `;
 
+const tempDirs = [];
+test.after(() =>
+  tempDirs.forEach((dir) => fs.rmSync(dir, { recursive: true, force: true })),
+);
+
 function startWrapper(env) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'compose-test-'));
+  tempDirs.push(dir);
   fs.writeFileSync(path.join(dir, 'docker'), FAKE_DOCKER, { mode: 0o755 });
   const log = path.join(dir, 'calls.log');
   const child = spawn(
@@ -56,6 +62,7 @@ async function waitForRun(calls) {
 
 const posixOnly = {
   skip: process.platform === 'win32' && 'needs a POSIX shell',
+  timeout: 10000,
 };
 
 test(
