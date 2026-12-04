@@ -47,7 +47,6 @@ module.exports = [
     files: ['**/*.{ts,tsx}'],
     rules: {
       'import/no-anonymous-default-export': 'off',
-      'no-empty': 'off',
       'react/jsx-no-useless-fragment': 'off',
     },
   },
