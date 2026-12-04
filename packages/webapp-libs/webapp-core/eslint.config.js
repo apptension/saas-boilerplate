@@ -27,6 +27,7 @@ module.exports = [
     },
     rules: {
       ...reactHooksPlugin.configs.recommended.rules,
+      'react-hooks/exhaustive-deps': 'error',
       'formatjs/no-offset': 'error',
       'react/jsx-curly-brace-presence': 'error',
     },
@@ -45,11 +46,7 @@ module.exports = [
   {
     files: ['**/*.{ts,tsx}'],
     rules: {
-      '@typescript-eslint/no-var-requires': 'off',
-      '@typescript-eslint/ban-ts-comment': 'off',
-      '@typescript-eslint/explicit-module-boundary-types': 'off',
       'import/no-anonymous-default-export': 'off',
-      '@typescript-eslint/no-explicit-any': 'off',
       'no-empty': 'off',
       'react/jsx-no-useless-fragment': 'off',
     },
