@@ -1,0 +1,32 @@
+{
+  "src/routes/crudDemoItem/crudDemoItemDetails/crudDemoItemDetails.component.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "src/routes/crudDemoItem/crudDemoItemForm/__tests__/crudDemoItemForm.component.spec.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/routes/crudDemoItem/crudDemoItemForm/crudDemoItemForm.hook.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/routes/crudDemoItem/crudDemoItemList/crudDemoItemListItem/__tests__/crudDemoItemListItem.component.spec.tsx": {
+    "@typescript-eslint/no-var-requires": {
+      "count": 2
+    }
+  },
+  "src/tests/factories/crudDemoItem.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/tests/utils/rendering.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  }
+}

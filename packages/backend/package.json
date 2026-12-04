@@ -2,7 +2,7 @@
   "name": "@sb/backend",
   "version": "5.0.0",
   "scripts": {
-    "lint:js": "eslint ."
+    "lint:js": "eslint . --max-warnings=0"
   },
   "devDependencies": {
     "@sb/core": "workspace:*",

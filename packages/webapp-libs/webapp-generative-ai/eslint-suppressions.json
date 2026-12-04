@@ -1,0 +1,12 @@
+{
+  "src/routes/saasIdeas/__tests__/saasIdeas.component.spec.tsx": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/tests/utils/rendering.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  }
+}

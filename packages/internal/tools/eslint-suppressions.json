@@ -1,0 +1,7 @@
+{
+  "src/executors/build/schema.d.ts": {
+    "@typescript-eslint/no-empty-interface": {
+      "count": 1
+    }
+  }
+}

@@ -100,10 +100,11 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"],
+      "executor": "nx:run-commands",
       "options": {
-        "lintFilePatterns": ["packages/infra/infra-shared/**/*.ts"]
+        "cwd": "packages/infra/infra-shared",
+        "color": true,
+        "commands": ["eslint \"**/*.ts\" --max-warnings=0"]
       }
     }
   },

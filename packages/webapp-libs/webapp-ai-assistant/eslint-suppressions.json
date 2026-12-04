@@ -1,0 +1,20 @@
+{
+  "src/components/commandPalette/commandPalette.component.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 29
+    },
+    "@typescript-eslint/no-unused-vars": {
+      "count": 5
+    }
+  },
+  "src/hooks/useAiAssistant.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/tests/setupTests.ts": {
+    "@typescript-eslint/no-var-requires": {
+      "count": 1
+    }
+  }
+}

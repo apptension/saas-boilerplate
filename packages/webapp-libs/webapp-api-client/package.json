@@ -5,7 +5,7 @@
   "scripts": {
     "test": "jest",
     "test:watch": "jest --watch",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings=0",
     "graphql-codegen": "graphql-codegen",
     "type-check": "tsc --noEmit --project tsconfig.lib.json"
   },
