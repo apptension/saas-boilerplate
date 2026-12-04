@@ -13,7 +13,11 @@ const rootDir = path.resolve(__dirname, '../../../..');
 // One project per checkout and per suite: the path hash keeps clones with the same
 // directory name apart, and <name> keeps backend and workers apart under `nx run-many`.
 function projectName(root, name) {
-  const hash = crypto.createHash('sha256').update(root).digest('hex').slice(0, 8);
+  const hash = crypto
+    .createHash('sha256')
+    .update(root)
+    .digest('hex')
+    .slice(0, 8);
   return `${path.basename(root)}-${hash}-${name}-test`
     .toLowerCase()
     .replace(/[^a-z0-9_-]/g, '-')
@@ -40,7 +44,9 @@ function waitFor(child) {
 
 async function main([name, ...runArgs]) {
   if (!name || runArgs.length === 0) {
-    console.error('Usage: node docker-compose-test.js <name> <docker compose run args...>');
+    console.error(
+      'Usage: node docker-compose-test.js <name> <docker compose run args...>',
+    );
     return 2;
   }
 
@@ -54,7 +60,11 @@ async function main([name, ...runArgs]) {
   ];
 
   let interrupted = false;
-  const run = spawn('docker', [...compose, 'run', '--rm', '--build', ...runArgs], { stdio: 'inherit' });
+  const run = spawn(
+    'docker',
+    [...compose, 'run', '--rm', '--build', ...runArgs],
+    { stdio: 'inherit' },
+  );
   const onSignal = (signal) => {
     interrupted = true;
     if (run.exitCode === null) {
@@ -66,7 +76,9 @@ async function main([name, ...runArgs]) {
 
   const runCode = await waitFor(run);
   const downCode = await waitFor(
-    spawn('docker', [...compose, 'down', '--volumes', '--remove-orphans'], { stdio: 'inherit' })
+    spawn('docker', [...compose, 'down', '--volumes', '--remove-orphans'], {
+      stdio: 'inherit',
+    }),
   );
 
   if (interrupted) {

@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const path = require('node:path');
 
 const { composeFiles, projectName } = require('./docker-compose-test');
 
@@ -11,12 +12,15 @@ test('projectName gives a valid compose project name per checkout and suite', ()
 test('projectName tells apart checkouts with the same directory name', () => {
   assert.notEqual(
     projectName('/home/dev/one/saas-boilerplate', 'backend'),
-    projectName('/home/dev/two/saas-boilerplate', 'backend')
+    projectName('/home/dev/two/saas-boilerplate', 'backend'),
   );
 });
 
 test('projectName tells apart the suites of one checkout', () => {
-  assert.notEqual(projectName('/repo', 'backend'), projectName('/repo', 'workers'));
+  assert.notEqual(
+    projectName('/repo', 'backend'),
+    projectName('/repo', 'workers'),
+  );
 });
 
 test('projectName normalises characters compose rejects', () => {
@@ -27,11 +31,11 @@ test('projectName normalises characters compose rejects', () => {
 
 test('composeFiles adds the CI override last only on CI', () => {
   assert.deepEqual(
-    composeFiles('/repo', {}).map((file) => file.split('/').pop()),
-    ['docker-compose.yml', 'docker-compose.test.yml']
+    composeFiles('/repo', {}).map((file) => path.basename(file)),
+    ['docker-compose.yml', 'docker-compose.test.yml'],
   );
   assert.deepEqual(
-    composeFiles('/repo', { CI: 'true' }).map((file) => file.split('/').pop()),
-    ['docker-compose.yml', 'docker-compose.test.yml', 'docker-compose.ci.yml']
+    composeFiles('/repo', { CI: 'true' }).map((file) => path.basename(file)),
+    ['docker-compose.yml', 'docker-compose.test.yml', 'docker-compose.ci.yml'],
   );
 });
