@@ -237,6 +237,11 @@ else:
     DB_CONNECTION = json.loads(env("DB_CONNECTION"))
     DB_PROXY_ENDPOINT = env("DB_PROXY_ENDPOINT", default=None)
 
+    # CONN_MAX_AGE=0: close the connection at the end of each request. The backend runs on ASGI,
+    # where Django says to disable persistent connections and use a backend pool instead:
+    # https://docs.djangoproject.com/en/5.2/ref/databases/#persistent-connections
+    # RDS Proxy (DB_PROXY_ENDPOINT) is that pool on AWS. DB_CONN_MAX_AGE applies to DATABASE_URL only.
+    # connect_timeout: fail after 30 seconds instead of waiting on TCP retries when the host cannot be reached.
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
@@ -245,6 +250,8 @@ else:
             "PASSWORD": DB_CONNECTION["password"],
             "HOST": DB_PROXY_ENDPOINT or DB_CONNECTION["host"],
             "PORT": DB_CONNECTION["port"],
+            "CONN_MAX_AGE": 0,
+            "OPTIONS": {"connect_timeout": 30},
         },
     }
 
