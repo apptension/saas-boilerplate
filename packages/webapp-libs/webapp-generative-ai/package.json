@@ -12,6 +12,6 @@
     "@sb/webapp-api-client": "workspace:*",
     "@sb/webapp-core": "workspace:*",
     "lucide-react": "^0.378.0",
-    "typewriter-effect": "^2.21.0"
+    "typewriter-effect": "^2.22.0"
   }
 }

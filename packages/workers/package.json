@@ -13,18 +13,18 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "body-parser": "^1.20.2",
-    "express": "^4.19.2",
-    "nodemailer": "^6.9.13",
-    "yaml": "^2.3.4"
+    "body-parser": "^1.20.9",
+    "express": "^4.22.3",
+    "nodemailer": "^6.10.1",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@sb/core": "workspace:*",
     "@sb/tools": "workspace:*",
     "@sb/webapp-emails": "workspace:*",
     "serverless": "^3.38.0",
-    "serverless-esbuild": "^1.52.1",
-    "serverless-localstack": "^1.1.2",
+    "serverless-esbuild": "^1.60.0",
+    "serverless-localstack": "^1.4.0",
     "serverless-step-functions": "^3.18.0"
   },
   "nx": {}

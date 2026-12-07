@@ -14,7 +14,7 @@
     "@sb/webapp-notifications": "workspace:*",
     "@stripe/react-stripe-js": "^1.16.5",
     "@stripe/stripe-js": "^1.54.2",
-    "react-click-away-listener": "^2.2.3"
+    "react-click-away-listener": "^2.4.2"
   },
   "devDependencies": {
     "lucide-react": "^0.378.0"

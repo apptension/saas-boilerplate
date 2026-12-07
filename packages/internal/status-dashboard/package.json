@@ -4,17 +4,17 @@
   "private": true,
   "scripts": {},
   "dependencies": {
-    "core-js": "^3.33.3",
+    "core-js": "^3.51.0",
     "react": "^16.14.0",
     "react-dom": "^16.14.0"
   },
   "devDependencies": {
-    "@pmmmwh/react-refresh-webpack-plugin": "^0.5.11",
+    "@pmmmwh/react-refresh-webpack-plugin": "^0.5.17",
     "@sb/core": "workspace:*",
     "@sb/infra-core": "workspace:*",
     "@sb/infra-shared": "workspace:*",
     "@sb/tools": "workspace:*",
-    "babel-plugin-styled-components": "^2.1.4"
+    "babel-plugin-styled-components": "^2.4.0"
   },
   "eslintConfig": {
     "extends": "react-app"

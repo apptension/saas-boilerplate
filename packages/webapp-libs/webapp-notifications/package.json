@@ -12,7 +12,7 @@
     "@sb/webapp-api-client": "workspace:*",
     "@sb/webapp-core": "workspace:*",
     "lucide-react": "^0.378.0",
-    "react-click-away-listener": "^2.2.3",
+    "react-click-away-listener": "^2.4.2",
     "react-infinite-scroll-hook": "^4.1.1"
   }
 }

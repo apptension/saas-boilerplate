@@ -13,6 +13,6 @@
     "@sb/webapp-core": "workspace:*",
     "@sb/webapp-notifications": "workspace:*",
     "lucide-react": "^0.378.0",
-    "react-click-away-listener": "^2.2.3"
+    "react-click-away-listener": "^2.4.2"
   }
 }
