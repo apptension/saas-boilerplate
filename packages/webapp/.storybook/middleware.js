@@ -1,0 +1,101 @@
+/**
+ * Storybook dev-server middleware: answers the email stories' "Send to:" button.
+ *
+ * It renders the template with the same bundle the backend uses and sends it to a local SMTP catcher (Mailcatcher by
+ * default), never to a real provider. Storybook loads this file through `getMiddleware(configDir)` and passes its
+ * polka app, which has no body parser and a plain `http.ServerResponse`.
+ */
+const fs = require('fs');
+const path = require('path');
+
+const nodemailer = require('nodemailer');
+
+const RENDERER_PATH = path.resolve(__dirname, '../../webapp-libs/webapp-emails/build/email-renderer/index.umd.js');
+const SMTP_TIMEOUT_MS = 5000;
+
+let renderEmail;
+
+const sendJson = (res, statusCode, body) => {
+  res.statusCode = statusCode;
+  res.setHeader('Content-Type', 'application/json');
+  res.end(JSON.stringify(body));
+};
+
+const readJsonBody = (req) =>
+  new Promise((resolve, reject) => {
+    let body = '';
+    req.setEncoding('utf8');
+    req.on('data', (chunk) => {
+      body += chunk;
+    });
+    req.on('end', () => {
+      try {
+        resolve(JSON.parse(body));
+      } catch (error) {
+        reject(error);
+      }
+    });
+    req.on('error', reject);
+  });
+
+const isNonEmptyString = (value) => typeof value === 'string' && value.trim() !== '';
+
+const getSmtpConfig = () => ({
+  host: process.env.STORYBOOK_SMTP_HOST || 'localhost',
+  port: Number(process.env.STORYBOOK_SMTP_PORT) || 1025,
+  from: process.env.STORYBOOK_EMAIL_FROM || 'storybook@localhost',
+});
+
+const handleSendEmail = async (req, res) => {
+  let payload;
+  try {
+    payload = await readJsonBody(req);
+  } catch {
+    return sendJson(res, 400, { error: 'Request body is not valid JSON' });
+  }
+
+  const { recipient, type, data = {} } = payload !== null && typeof payload === 'object' ? payload : {};
+  if (!isNonEmptyString(recipient) || !isNonEmptyString(type)) {
+    return sendJson(res, 400, { error: 'recipient and type are required' });
+  }
+
+  if (!renderEmail) {
+    if (!fs.existsSync(RENDERER_PATH)) {
+      return sendJson(res, 500, { error: 'Email renderer not built: run pnpm nx run webapp-emails:build' });
+    }
+    // Loaded once: a template rebuilt while Storybook runs is picked up after a restart.
+    renderEmail = require(RENDERER_PATH).renderEmail;
+  }
+
+  let email;
+  try {
+    email = renderEmail(type, data, 'en');
+  } catch (error) {
+    return sendJson(res, 500, { error: error.message });
+  }
+
+  const { host, port, from } = getSmtpConfig();
+  const transport = nodemailer.createTransport({
+    host,
+    port,
+    secure: false,
+    ignoreTLS: true,
+    connectionTimeout: SMTP_TIMEOUT_MS,
+    greetingTimeout: SMTP_TIMEOUT_MS,
+    socketTimeout: SMTP_TIMEOUT_MS,
+  });
+
+  try {
+    await transport.sendMail({ from, to: recipient, subject: email.subject, html: email.html });
+  } catch (error) {
+    return sendJson(res, 502, { error: `Could not send through SMTP at ${host}:${port}: ${error.message}` });
+  }
+
+  return sendJson(res, 200, { ok: true });
+};
+
+module.exports = (app) => {
+  app.post('/sendEmail', (req, res) => {
+    handleSendEmail(req, res).catch((error) => sendJson(res, 500, { error: error.message }));
+  });
+};

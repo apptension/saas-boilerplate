@@ -732,6 +732,9 @@ importers:
       jest-mock:
         specifier: ^29.7.0
         version: 29.7.0
+      nodemailer:
+        specifier: ^6.9.13
+        version: 6.9.13
       postcss:
         specifier: ^8.4.38
         version: 8.5.6
