@@ -1,0 +1,88 @@
+import { render, screen } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import axios from 'axios';
+
+import { EmailTemplateType } from '../../types';
+import { EmailStory } from '../emailStory.component';
+
+jest.mock('axios');
+
+const mockedPost = axios.post as jest.MockedFunction<typeof axios.post>;
+
+const emailData = { token: 'reset-token', userId: 'user-1' };
+
+const renderStory = () =>
+  render(
+    <EmailStory type={EmailTemplateType.PASSWORD_RESET} subject="Reset your password" emailData={emailData}>
+      <div>Email body</div>
+    </EmailStory>
+  );
+
+const sendTo = async (recipient: string) => {
+  const input = screen.getByRole('textbox');
+  await userEvent.clear(input);
+  await userEvent.type(input, recipient);
+  await userEvent.click(screen.getByRole('button', { name: /send to/i }));
+};
+
+describe('EmailStory', () => {
+  afterEach(() => {
+    jest.resetAllMocks();
+  });
+
+  it('posts the recipient, template type and email data to /sendEmail', async () => {
+    mockedPost.mockResolvedValue({ data: { ok: true } });
+    renderStory();
+
+    await sendTo('dev@example.com');
+
+    expect(mockedPost).toHaveBeenCalledWith('/sendEmail', {
+      recipient: 'dev@example.com',
+      type: EmailTemplateType.PASSWORD_RESET,
+      data: emailData,
+    });
+  });
+
+  it('shows where to find the email when sending succeeds', async () => {
+    mockedPost.mockResolvedValue({ data: { ok: true } });
+    renderStory();
+
+    await sendTo('dev@example.com');
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Sent, open Mailcatcher at localhost:1080');
+  });
+
+  it('shows the server error when sending fails', async () => {
+    mockedPost.mockRejectedValue(
+      Object.assign(new Error('Request failed with status code 502'), {
+        response: { data: { error: 'Could not reach SMTP at localhost:1025: connect ECONNREFUSED' } },
+      })
+    );
+    renderStory();
+
+    await sendTo('dev@example.com');
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Failed: Could not reach SMTP at localhost:1025: connect ECONNREFUSED'
+    );
+  });
+
+  it('shows the request error when the response has no error message', async () => {
+    mockedPost.mockRejectedValue(Object.assign(new Error('Request failed with status code 404'), { response: {} }));
+    renderStory();
+
+    await sendTo('dev@example.com');
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Failed: Request failed with status code 404');
+  });
+
+  it('disables the button while the email is sending', async () => {
+    mockedPost.mockReturnValue(new Promise(() => undefined));
+    renderStory();
+
+    await sendTo('dev@example.com');
+
+    expect(screen.getByRole('button', { name: /send/i })).toBeDisabled();
+    expect(mockedPost).toHaveBeenCalledTimes(1);
+  });
+});
