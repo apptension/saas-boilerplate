@@ -3,6 +3,7 @@ const { spawn } = require('node:child_process');
 function runCommand(command, args, options) {
   return new Promise((resolve, reject) => {
     const cmd = spawn(command, args, {
+      shell: process.platform === 'win32',
       stdio: 'inherit',
       ...options,
     });
@@ -15,6 +16,14 @@ function runCommand(command, args, options) {
       } else {
         resolve();
       }
+    });
+
+    cmd.on('error', (err) => {
+      reject(
+        new Error(
+          `Failed to execute "${command} ${args.join(' ')}": ${err.message}`,
+        ),
+      );
     });
   });
 }
