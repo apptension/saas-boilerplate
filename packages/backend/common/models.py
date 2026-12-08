@@ -11,6 +11,9 @@ class ImageWithThumbnailMixin:
 
     def make_thumbnail(self):
         image = Image.open(self.original)
+        if image.mode.startswith("I"):
+            # Pillow 13 opens 16-bit grayscale as I;16, which resize() rejects, and the output formats are 8-bit
+            image = image.point(lambda value: value / 256).convert("L")
         image.thumbnail(self.THUMBNAIL_SIZE, Image.Resampling.LANCZOS)
 
         file_name = self.original.name.split("/")[-1]

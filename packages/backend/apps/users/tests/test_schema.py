@@ -1,11 +1,14 @@
 import json
 import os
 import re
+from io import BytesIO
 
 import pytest
 from common.acl.helpers import CommonGroups
 from config import settings
+from django.core.files.uploadedfile import SimpleUploadedFile
 from graphene_file_upload.django.testing import file_graphql_query
+from PIL import Image
 from rest_framework_simplejwt.settings import api_settings as jwt_api_settings
 from rest_framework_simplejwt.tokens import RefreshToken, BlacklistedToken, AccessToken
 from .. import models, tokens
@@ -310,6 +313,38 @@ class TestUpdateCurrentUserMutation:
         response_file_name = os.path.split(executed["data"]["updateCurrentUser"]["userProfile"]["user"]["avatar"])[1]
 
         assert user_file_name == response_file_name == "avatar_new.png"
+
+    def test_update_avatar_with_16_bit_grayscale_png(self, api_client, user_factory):
+        user = user_factory(profile__first_name="FIRSTNAME", profile__last_name="LASTNAME")
+        source = BytesIO()
+        Image.new("I;16", (512, 512), 40000).save(source, "PNG")
+        avatar_file = SimpleUploadedFile("avatar_16_bit.png", source.getvalue(), content_type="image/png")
+        query = '''
+            mutation($input: UpdateCurrentUserMutationInput!)  {
+              updateCurrentUser(input: $input) {
+                userProfile {
+                  user {
+                    avatar
+                  }
+                }
+              }
+            }
+        '''
+
+        api_client.force_authenticate(user)
+
+        response = file_graphql_query(
+            query,
+            client=api_client,
+            variables={"input": {}},
+            files={"avatar": avatar_file},
+            graphql_url=API_GRAPHQL_PATH,
+        )
+        executed = json.loads(response.content)
+        user.profile.refresh_from_db()
+        assert "errors" not in executed
+        with Image.open(user.profile.avatar.thumbnail) as thumbnail:
+            assert thumbnail.getpixel((0, 0)) == 156
 
     def test_not_authenticated(self, graphene_client):
         query = '''
