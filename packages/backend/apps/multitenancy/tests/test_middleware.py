@@ -9,7 +9,6 @@ from ..middleware import (
     TenantUserRoleMiddleware,
 )
 
-
 pytestmark = pytest.mark.django_db
 
 

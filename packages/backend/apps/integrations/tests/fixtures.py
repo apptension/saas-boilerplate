@@ -4,7 +4,6 @@ import pytest
 import pytest_factoryboy
 from . import factories
 
-
 pytest_factoryboy.register(factories.OpenAICompletionResponseFactory)
 pytest_factoryboy.register(factories.OpenAICompletionResponseChoiceFactory)
 

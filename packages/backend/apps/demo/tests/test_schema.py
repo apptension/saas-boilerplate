@@ -755,8 +755,7 @@ class TestAllDocumentDemoItemsQuery:
         graphene_client.force_authenticate(user)
         items = document_demo_item_factory.create_batch(3, created_by=user)
 
-        executed = graphene_client.query(
-            """
+        executed = graphene_client.query("""
             query  {
               allDocumentDemoItems {
                 edges {
@@ -766,8 +765,7 @@ class TestAllDocumentDemoItemsQuery:
                 }
               }
             }
-        """
-        )
+        """)
 
         returned_documents = executed["data"]["allDocumentDemoItems"]["edges"]
         for item in items:

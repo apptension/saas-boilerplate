@@ -10,7 +10,6 @@ from apps.sso import models, constants
 
 from . import factories
 
-
 pytestmark = pytest.mark.django_db
 
 

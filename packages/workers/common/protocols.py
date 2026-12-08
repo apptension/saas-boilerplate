@@ -8,11 +8,9 @@ class UserDataExportable(Protocol):
     schema_class: Type[BaseModel]
 
     @classmethod
-    def export(cls, user: User) -> Union[str, list[str]]:
-        ...
+    def export(cls, user: User) -> Union[str, list[str]]: ...
 
 
 class UserFilesExportable(Protocol):
     @classmethod
-    def export(cls, user: User) -> list[str]:
-        ...
+    def export(cls, user: User) -> list[str]: ...

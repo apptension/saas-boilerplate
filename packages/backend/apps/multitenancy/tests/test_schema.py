@@ -7,7 +7,6 @@ from ..constants import TenantType, TenantUserRole, Notification as Notification
 from ..models import TenantMembership, TenantMembershipRole, OrganizationRole
 from ..permissions import create_system_roles_for_tenant
 
-
 pytestmark = pytest.mark.django_db
 
 

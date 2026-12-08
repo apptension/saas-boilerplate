@@ -39,7 +39,6 @@ from apps.sso.security import (
 )
 from apps.sso import constants
 
-
 pytestmark = pytest.mark.django_db
 
 
@@ -346,8 +345,7 @@ class TestSAMLSignatureValidation:
         saml_service = SAMLService(connection)
 
         # Create a minimal SAML response
-        saml_response = base64.b64encode(
-            b'''<?xml version="1.0"?>
+        saml_response = base64.b64encode(b'''<?xml version="1.0"?>
         <samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" 
                         xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">
             <samlp:Status>
@@ -356,8 +354,7 @@ class TestSAMLSignatureValidation:
             <saml:Assertion>
                 <saml:NameID>test@example.com</saml:NameID>
             </saml:Assertion>
-        </samlp:Response>'''
-        ).decode()
+        </samlp:Response>''').decode()
 
         # Should raise error about missing certificate
         with pytest.raises(ValueError) as exc_info:
@@ -707,8 +704,7 @@ class TestSAMLReplayProtection:
         service = SAMLService(connection)
 
         # Create a SAML response with wrong InResponseTo
-        saml_response = base64.b64encode(
-            b'''<?xml version="1.0"?>
+        saml_response = base64.b64encode(b'''<?xml version="1.0"?>
         <samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" 
                         xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion"
                         InResponseTo="wrong_request_id">
@@ -718,8 +714,7 @@ class TestSAMLReplayProtection:
             <saml:Assertion>
                 <saml:NameID>test@example.com</saml:NameID>
             </saml:Assertion>
-        </samlp:Response>'''
-        ).decode()
+        </samlp:Response>''').decode()
 
         # Should raise error about request ID mismatch
         with pytest.raises(ValueError) as exc_info:

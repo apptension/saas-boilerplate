@@ -4,7 +4,6 @@ from datetime import datetime, timedelta, timezone
 from django.conf import settings
 from ..tokens import tenant_invitation_token
 
-
 pytestmark = pytest.mark.django_db
 
 

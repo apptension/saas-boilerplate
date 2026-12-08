@@ -11,7 +11,6 @@ from apps.backup.restore import RestoreService, RestoreConflictError, RestoreVal
 from apps.backup.schema import RestoreBackupMutation
 from apps.multitenancy.models import Tenant
 
-
 pytestmark = pytest.mark.django_db
 
 
@@ -160,9 +159,7 @@ class TestRestoreServiceSkipStrategy:
     <model name="BackupConfig" count="1" />
   </summary>
 </tenant_backup>
-""".format(
-            tenant_id=str(tenant.id)
-        )
+""".format(tenant_id=str(tenant.id))
 
         service = RestoreService(tenant_id=str(tenant.id), conflict_strategy="SKIP")
         result = service.restore_from_xml(xml)
@@ -250,9 +247,7 @@ class TestRestoreServiceFailStrategy:
     <model name="BackupConfig" count="1" />
   </summary>
 </tenant_backup>
-""".format(
-            tenant_id=str(tenant.id)
-        )
+""".format(tenant_id=str(tenant.id))
 
         service = RestoreService(tenant_id=str(tenant.id), conflict_strategy="FAIL")
         result = service.restore_from_xml(xml)
