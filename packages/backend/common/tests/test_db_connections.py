@@ -66,6 +66,28 @@ def _wait_for_backends_at_most(db_name, limit, timeout=3.0):
 
 
 @pytest.fixture
+def aws_settings(monkeypatch, mocker):
+    """config.settings as evaluated for the DB_CONNECTION (AWS RDS Proxy) branch."""
+    mocker.patch("config.monitoring.init")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv(
+        "DB_CONNECTION",
+        json.dumps({"dbname": "backend", "username": "user", "password": "secret", "host": "db", "port": 5432}),
+    )
+    monkeypatch.setenv("DB_PROXY_ENDPOINT", "proxy.example.com")
+    return runpy.run_module("config.settings", run_name="settings_under_test")
+
+
+@pytest.fixture
+def aws_conn_max_age(aws_settings, monkeypatch):
+    # The test env may select the DATABASE_URL branch (DB_CONN_MAX_AGE defaults to 60), so connections
+    # opened during the test take CONN_MAX_AGE from the AWS branch, whichever branch the test env uses.
+    monkeypatch.setitem(
+        connections.settings["default"], "CONN_MAX_AGE", aws_settings["DATABASES"]["default"]["CONN_MAX_AGE"]
+    )
+
+
+@pytest.fixture
 def db_name():
     return connections["default"].settings_dict["NAME"]
 
@@ -115,17 +137,6 @@ async def _post_graphql(application, body):
 class TestAwsDatabaseSettings:
     """The DB_CONNECTION (AWS RDS Proxy) branch of config/settings.py."""
 
-    @pytest.fixture
-    def aws_settings(self, monkeypatch, mocker):
-        mocker.patch("config.monitoring.init")
-        monkeypatch.delenv("DATABASE_URL", raising=False)
-        monkeypatch.setenv(
-            "DB_CONNECTION",
-            json.dumps({"dbname": "backend", "username": "user", "password": "secret", "host": "db", "port": 5432}),
-        )
-        monkeypatch.setenv("DB_PROXY_ENDPOINT", "proxy.example.com")
-        return runpy.run_module("config.settings", run_name="settings_under_test")
-
     def test_connections_are_not_persistent(self, aws_settings):
         assert aws_settings["DATABASES"]["default"]["CONN_MAX_AGE"] == 0
 
@@ -136,6 +147,7 @@ class TestAwsDatabaseSettings:
         assert aws_settings["DATABASES"]["default"]["HOST"] == "proxy.example.com"
 
 
+@pytest.mark.usefixtures("aws_conn_max_age")
 class TestHttpConnections:
     def test_requests_through_asgi_application_do_not_leave_connections_open(self, db_name, baseline):
         from config.asgi import application
@@ -158,13 +170,15 @@ class TestHttpConnections:
         assert _wait_for_backends_at_most(db_name, baseline) <= baseline
 
 
+@pytest.mark.usefixtures("aws_conn_max_age")
 class TestWebsocketConnections:
     def test_validate_tenant_access_closes_its_connection(self, db_name, baseline, user, tenant_factory):
         consumer = AiAssistantConsumer()
         consumer.user = user
         consumer.tenant_id = str(tenant_factory().id)
 
-        # The user is not a member, so the query runs and finds nothing.
+        # The user and tenant are uncommitted rows in the test's transaction. The query runs on the
+        # executor thread's own connection, which cannot see them, so it runs and finds nothing.
         has_access = asyncio.run(consumer.validate_tenant_access())
 
         assert has_access is False
