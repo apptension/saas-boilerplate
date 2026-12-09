@@ -143,27 +143,30 @@ class WebAuthnService:
         Build a public key from a decoded COSE_Key map.
 
         Supports the algorithms offered at registration: ES256 (P-256) and RS256.
+        The key must declare one of them, and it must be the one its key type is
+        verified with, so a key we would check with the wrong algorithm is never stored.
 
         Raises:
-            ValueError: If the key is malformed or of an unsupported type
+            ValueError: If the key is malformed or of an unsupported type or algorithm
         """
         if not isinstance(cose_key, dict):
             raise ValueError("Invalid public key format: expected COSE key map")
 
         kty = cose_key.get(1)
+        alg = cose_key.get(3)
         try:
-            if kty == COSE_KTY_EC2 and cose_key.get(-1) == COSE_CRV_P256:
+            if kty == COSE_KTY_EC2 and alg == COSE_ALG_ES256 and cose_key.get(-1) == COSE_CRV_P256:
                 x = int.from_bytes(cose_key[-2], "big")
                 y = int.from_bytes(cose_key[-3], "big")
                 return ec.EllipticCurvePublicNumbers(x, y, ec.SECP256R1()).public_key()
-            if kty == COSE_KTY_RSA:
+            if kty == COSE_KTY_RSA and alg == COSE_ALG_RS256:
                 n = int.from_bytes(cose_key[-1], "big")
                 e = int.from_bytes(cose_key[-2], "big")
                 return rsa.RSAPublicNumbers(e, n).public_key()
         except (KeyError, TypeError, ValueError) as e:
             raise ValueError(f"Invalid public key: {e}")
 
-        raise ValueError(f"Unsupported key type: kty={kty}, alg={cose_key.get(3)}")
+        raise ValueError(f"Unsupported key type or algorithm: kty={kty}, alg={alg}")
 
     def _load_public_key(self, stored_public_key: str):
         """
@@ -449,6 +452,13 @@ class WebAuthnService:
             raise ValueError("Invalid credential ID")
         if claimed_credential_id != attested_credential_id:
             raise ValueError("Credential ID does not match attestation")
+
+        # Store the ID re-encoded from the attested bytes. Several strings decode to
+        # the same bytes, but only unpadded base64url matches what browsers send at
+        # login and keeps the uniqueness constraint meaningful.
+        credential_id = _b64url_encode(attested_credential_id)
+        if UserPasskey.objects.filter(credential_id=credential_id).exists():
+            raise ValueError("This passkey is already registered")
 
         # Mark challenge as used
         challenge_record.mark_used()

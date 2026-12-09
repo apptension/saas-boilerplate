@@ -268,15 +268,15 @@ class TestAssertionBinding:
 
 
 class TestRegistration:
-    def register(self, user, key, rp_id: str = RP_ID, **overrides):
-        credential_id = secrets.token_bytes(32)
+    def register(self, user, key, rp_id: str = RP_ID, raw_id: bytes = None, cose_key: bytes = None, **overrides):
+        credential_id = raw_id or secrets.token_bytes(32)
         challenge = models.WebAuthnChallenge.create_challenge(user=user, challenge_type="registration").challenge
         auth_data = (
             authenticator_data(sign_count=0, flags=FLAG_USER_PRESENT | FLAG_ATTESTED_CREDENTIAL, rp_id=rp_id)
             + bytes(16)
             + len(credential_id).to_bytes(2, "big")
             + credential_id
-            + cose(key)
+            + (cose_key or cose(key))
         )
         kwargs = {
             "challenge": challenge,
@@ -308,3 +308,49 @@ class TestRegistration:
     def test_rejects_attestation_for_another_relying_party(self, user, ec_key):
         with pytest.raises(ValueError, match="[Rr]elying party"):
             self.register(user, ec_key, rp_id="evil.example.com")
+
+    @pytest.mark.parametrize(
+        "non_canonical",
+        [
+            lambda raw_id: b64url(raw_id) + "=",
+            lambda raw_id: base64.b64encode(raw_id).decode(),
+        ],
+        ids=["padded", "standard-alphabet"],
+    )
+    def test_stores_credential_id_in_canonical_encoding(self, user, ec_key, non_canonical):
+        """The browser sends unpadded base64url at login, so that is the only form that may be stored."""
+        raw_id = bytes([0xFB, 0xFF, 0xFE]) * 10 + b"\x01"  # encodes with -/_ and needs padding
+
+        passkey = self.register(user, ec_key, raw_id=raw_id, credential_id=non_canonical(raw_id))
+
+        assert passkey.credential_id == b64url(raw_id)
+
+    def test_same_credential_cannot_be_registered_twice_under_another_encoding(self, user, ec_key):
+        raw_id = secrets.token_bytes(31)
+        self.register(user, ec_key, raw_id=raw_id)
+
+        with pytest.raises(ValueError, match="already registered"):
+            self.register(UserFactory(), ec_key, raw_id=raw_id, credential_id=b64url(raw_id) + "=")
+
+    @pytest.mark.parametrize("declared_alg", [-37, -8, None])  # PS256, EdDSA, missing
+    def test_rejects_rsa_key_declaring_another_algorithm(self, user, declared_alg):
+        rsa_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        key_map = cbor2.loads(cose(rsa_key))
+        if declared_alg is None:
+            del key_map[3]
+        else:
+            key_map[3] = declared_alg
+
+        with pytest.raises(ValueError, match="[Uu]nsupported"):
+            self.register(user, rsa_key, cose_key=cbor2.dumps(key_map))
+
+    @pytest.mark.parametrize("declared_alg", [-257, -35, None])  # RS256, ES384, missing
+    def test_rejects_ec_key_declaring_another_algorithm(self, user, ec_key, declared_alg):
+        key_map = cbor2.loads(cose(ec_key))
+        if declared_alg is None:
+            del key_map[3]
+        else:
+            key_map[3] = declared_alg
+
+        with pytest.raises(ValueError, match="[Uu]nsupported"):
+            self.register(user, ec_key, cose_key=cbor2.dumps(key_map))
