@@ -9,6 +9,7 @@ connections left open by the HTTP and websocket paths.
 
 import asyncio
 import json
+import secrets
 import runpy
 import time
 
@@ -34,15 +35,8 @@ TOKEN_AUTH_MUTATION = """
 
 
 def _count_backends(db_name):
-    db_config = connections["default"].settings_dict
-    admin_conn = psycopg2.connect(
-        host=db_config["HOST"],
-        port=db_config["PORT"],
-        user=db_config["USER"],
-        password=db_config["PASSWORD"],
-        database="postgres",
-        connect_timeout=2,
-    )
+    # Django's own connection parameters (test database, OPTIONS included); the query excludes this probe.
+    admin_conn = psycopg2.connect(**{**connections["default"].get_connection_params(), "connect_timeout": 2})
     try:
         with admin_conn.cursor() as cursor:
             cursor.execute(
@@ -100,7 +94,7 @@ def baseline(db_name):
     asyncio.run(sync_to_async(connections.close_all, thread_sensitive=True)())
 
 
-async def _post_graphql(application, body):
+async def _post_graphql(application, body, client_ip):
     payload = json.dumps(body).encode()
     communicator = ApplicationCommunicator(
         application,
@@ -118,7 +112,7 @@ async def _post_graphql(application, body):
                 (b"content-type", b"application/json"),
                 (b"content-length", str(len(payload)).encode()),
             ],
-            "client": ("127.0.0.1", 12345),
+            "client": (client_ip, 12345),
             "server": ("testserver", 80),
         },
     )
@@ -152,6 +146,10 @@ class TestHttpConnections:
     def test_requests_through_asgi_application_do_not_leave_connections_open(self, db_name, baseline):
         from config.asgi import application
 
+        # The GraphQL view's anonymous throttle and tokenAuth's own limit both count per client IP in the shared
+        # Redis cache, so repeated runs from one address would be throttled before the user lookup.
+        client_ip = f"10.{secrets.randbelow(256)}.{secrets.randbelow(256)}.{secrets.randbelow(254) + 1}"
+
         async def send_requests():
             for _ in range(REQUEST_COUNT):
                 # A failed login looks the user up in the database.
@@ -161,6 +159,7 @@ class TestHttpConnections:
                         "query": TOKEN_AUTH_MUTATION,
                         "variables": {"input": {"email": "nobody@example.com", "password": "wrong"}},
                     },
+                    client_ip,
                 )
                 assert status == 200
                 # The serializer raises no_active_account after the user lookup, so the request reached the
