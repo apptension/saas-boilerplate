@@ -30,3 +30,7 @@ plainly that nothing stood out.
 Write your findings as markdown: a one-line verdict first ("Found N issues"
 or "Nothing blocking found"), then one bullet per issue naming the file,
 the line, and the concern. Keep the whole thing under 500 words.
+
+Name each file by its path from the repository root, as plain text in
+backticks, for example `packages/backend/config/asgi.py:26`. Do not add the
+`pr-head/` prefix, an absolute path, or a link.
