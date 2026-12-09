@@ -163,7 +163,10 @@ class TestHttpConnections:
                     },
                 )
                 assert status == 200
-                assert body["errors"]
+                # The serializer raises no_active_account after the user lookup, so the request reached the
+                # database. A schema or input error would fail earlier, with a different error.
+                [error] = body["errors"]
+                assert [e["code"] for e in error["extensions"]["non_field_errors"]] == ["no_active_account"]
 
         asyncio.run(send_requests())
 
@@ -172,7 +175,8 @@ class TestHttpConnections:
 
 @pytest.mark.usefixtures("aws_conn_max_age")
 class TestWebsocketConnections:
-    def test_validate_tenant_access_closes_its_connection(self, db_name, baseline, user, tenant_factory):
+    def test_validate_tenant_access_closes_its_connection(self, db_name, baseline, user, tenant_factory, mocker):
+        logger = mocker.patch("apps.integrations.ai_assistant.consumer.logger")
         consumer = AiAssistantConsumer()
         consumer.user = user
         consumer.tenant_id = str(tenant_factory().id)
@@ -181,5 +185,8 @@ class TestWebsocketConnections:
         # executor thread's own connection, which cannot see them, so it runs and finds nothing.
         has_access = asyncio.run(consumer.validate_tenant_access())
 
+        # validate_tenant_access also returns False when it fails, possibly before opening a connection,
+        # and it logs the error then. No error means the query ran.
+        logger.error.assert_not_called()
         assert has_access is False
         assert _wait_for_backends_at_most(db_name, baseline) <= baseline
