@@ -60,7 +60,7 @@
     "aws-cdk-lib": "^2.278.0",
     "babel-jest": "29.7.0",
     "babel-plugin-transform-import-meta": "^2.3.3",
-    "constructs": "^10.3.0",
+    "constructs": "^10.5.0",
     "esbuild": "0.21.3",
     "eslint": "^9.39.2",
     "eslint-config-prettier": "9.1.0",
