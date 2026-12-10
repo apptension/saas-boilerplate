@@ -7,8 +7,8 @@ import {
   subscriptionFactory,
   subscriptionPhaseFactory,
   subscriptionPlanFactory,
+  transactionHistoryEntryFactory,
 } from '@sb/webapp-api-client/tests/factories';
-import { transactionHistoryEntryFactory } from '@sb/webapp-api-client/tests/factories';
 import { matchTextContent } from '@sb/webapp-core/tests/utils/match';
 import { getTenantPath, getTenantPathHelper } from '@sb/webapp-core/utils';
 import { tenantFactory } from '@sb/webapp-tenants/tests/factories/tenant';
@@ -394,7 +394,7 @@ describe('Subscriptions: Component', () => {
       cache.writeQuery({
         query: stripeAllChargesQuery,
         variables: { tenantId },
-        data: { allCharges: { __typename: 'StripeChargeTypeConnection', edges: [] } },
+        data: { allCharges: { __typename: 'ChargeConnection', edges: [] } },
       });
 
       render(<Component />, {
