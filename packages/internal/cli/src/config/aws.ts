@@ -4,16 +4,13 @@ import { Command } from '@oclif/core';
 import { color } from '@oclif/color';
 import { trace } from '@opentelemetry/api';
 
-import * as childProcess from 'child_process';
-import { promisify } from 'util';
+import { spawn } from 'child_process';
 import * as dotenv from 'dotenv';
 
 import { validateStageEnv } from './env';
 import { isAwsVaultInstalled } from '../lib/awsVault';
 import { assertChamberInstalled, loadChamberEnv } from '../lib/chamber';
-import { runCommand } from '../lib/runCommand';
-
-const exec = promisify(childProcess.exec);
+import { CommandError, runCommand } from '../lib/runCommand';
 
 const tracer = trace.getTracer('config:aws');
 
@@ -37,17 +34,62 @@ async function loadStageEnv(
   }
 }
 
+const exportAWSVaultCredentials = (profile?: string) => {
+  const args = ['export', ...(profile ? [profile] : [])];
+
+  return new Promise<string>((resolve, reject) => {
+    // aws-vault's file backend asks for its passphrase on stderr and reads it
+    // from stdin, so both stay attached to the terminal. Only the exported
+    // credentials on stdout are captured.
+    const awsVault = spawn('aws-vault', args, {
+      shell: process.platform === 'win32',
+      stdio: ['inherit', 'pipe', 'inherit'],
+    });
+
+    const stdout: string[] = [];
+    awsVault.stdout.on('data', (data: Buffer) => {
+      stdout.push(data.toString());
+    });
+
+    awsVault.on('close', (code) => {
+      if (code === 0) {
+        resolve(stdout.join(''));
+      } else {
+        reject(
+          new CommandError(
+            `"aws-vault ${args.join(' ')}" failed with code ${code}`,
+            code ?? 1,
+            '',
+          ),
+        );
+      }
+    });
+
+    awsVault.on('error', (err) => {
+      reject(
+        new CommandError(
+          `Failed to execute "aws-vault ${args.join(' ')}": ${err.message}`,
+          1,
+          '',
+        ),
+      );
+    });
+  });
+};
+
 const initAWSVault = async () => {
   return tracer.startActiveSpan('initAwsVault', async (span) => {
-    const awsVaultProfile = process.env.AWS_VAULT_PROFILE;
+    try {
+      const stdout = await exportAWSVaultCredentials(
+        process.env.AWS_VAULT_PROFILE,
+      );
+      const credentials = dotenv.parse(stdout);
 
-    const { stdout } = await exec(`aws-vault export ${awsVaultProfile}`);
-    const credentials = dotenv.parse(stdout);
-
-    // @ts-ignore
-    dotenv.populate(process.env, credentials);
-
-    span.end();
+      // @ts-ignore
+      dotenv.populate(process.env, credentials);
+    } finally {
+      span.end();
+    }
   });
 };
 
