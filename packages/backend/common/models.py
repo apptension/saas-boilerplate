@@ -20,7 +20,12 @@ class ImageWithThumbnailMixin:
                 alpha = ImageMath.lambda_eval(
                     lambda args: (args["image"] != transparent_value) * 255, image=image.convert("I")
                 ).convert("L")
-            image = image.point(lambda value: value / 256).convert("L")
+            divisor = 256
+            if image.mode == "I":
+                # 32-bit grayscale has no fixed range: keep 8-bit values as they are and fit larger ones into 8 bits
+                maximum = image.getextrema()[1]
+                divisor = 1 if maximum <= 255 else 256 if maximum <= 65535 else maximum / 255
+            image = image.point(lambda value: value / divisor).convert("L")
             if alpha is not None:
                 image.putalpha(alpha)
         image.thumbnail(self.THUMBNAIL_SIZE, Image.Resampling.LANCZOS)
