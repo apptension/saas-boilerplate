@@ -2,7 +2,7 @@ from django.db import models
 from django.core.files.base import ContentFile
 from io import BytesIO
 from common.graphql import exceptions as graphql_exceptions
-from PIL import Image
+from PIL import Image, ImageMath
 from django.utils.translation import gettext as _
 
 
@@ -13,7 +13,16 @@ class ImageWithThumbnailMixin:
         image = Image.open(self.original)
         if image.mode.startswith("I"):
             # Pillow 13 opens 16-bit grayscale as I;16, which resize() rejects, and the output formats are 8-bit
+            transparent_value = image.info.pop("transparency", None)
+            alpha = None
+            if transparent_value is not None:
+                # The tRNS key is in the 16-bit range, so keep it as an alpha channel instead of rescaling it
+                alpha = ImageMath.lambda_eval(
+                    lambda args: (args["image"] != transparent_value) * 255, image=image.convert("I")
+                ).convert("L")
             image = image.point(lambda value: value / 256).convert("L")
+            if alpha is not None:
+                image.putalpha(alpha)
         image.thumbnail(self.THUMBNAIL_SIZE, Image.Resampling.LANCZOS)
 
         file_name = self.original.name.split("/")[-1]
