@@ -1,3 +1,4 @@
+import { InMemoryCache } from '@apollo/client';
 import { SubscriptionPlanName, Subscription as SubscriptionType } from '@sb/webapp-api-client/api/subscription/types';
 import {
   currentUserFactory,
@@ -7,6 +8,7 @@ import {
   subscriptionPhaseFactory,
   subscriptionPlanFactory,
 } from '@sb/webapp-api-client/tests/factories';
+import { transactionHistoryEntryFactory } from '@sb/webapp-api-client/tests/factories';
 import { matchTextContent } from '@sb/webapp-core/tests/utils/match';
 import { getTenantPath, getTenantPathHelper } from '@sb/webapp-core/utils';
 import { tenantFactory } from '@sb/webapp-tenants/tests/factories/tenant';
@@ -26,6 +28,7 @@ import {
 } from '../../../tests/factories';
 import { createMockRouterProps, render } from '../../../tests/utils/rendering';
 import { Subscriptions } from '../currentSubscription.component';
+import { stripeAllChargesQuery } from '../subscriptions.graphql';
 
 // Mock usePermissionCheck to simulate having billing permissions
 jest.mock('@sb/webapp-tenants/hooks', () => ({
@@ -119,6 +122,11 @@ const currentSubscriptionTabPath = RoutesConfig.subscriptions.index;
 const currentSubscriptionTabRouterProps = createMockRouterProps(getTenantPath(currentSubscriptionTabPath), {
   tenantId,
 });
+
+const transactionHistoryTabRouterProps = createMockRouterProps(
+  getTenantPath(RoutesConfig.subscriptions.transactionHistory.index),
+  { tenantId }
+);
 
 describe('Subscriptions: Component', () => {
   it('should render current subscription plan', async () => {
@@ -355,6 +363,52 @@ describe('Subscriptions: Component', () => {
       expect(
         await screen.findByText(matchTextContent(/Free trial expiry date.*january 01, 2099/i))
       ).toBeInTheDocument();
+    });
+  });
+
+  describe('payment history tab', () => {
+    const tenantMock = fillCommonQueryWithUser(
+      currentUserFactory({
+        tenants: [
+          tenantFactory({
+            id: tenantId,
+          }),
+        ],
+      })
+    );
+
+    it('should show empty state when there are no transactions', async () => {
+      const { waitForApolloMocks } = render(<Component />, {
+        apolloMocks: [tenantMock, resolveSubscriptionDetailsQuery(), fillAllStripeChargesQuery([], tenantId)],
+        routerProps: transactionHistoryTabRouterProps,
+      });
+
+      await waitForApolloMocks();
+
+      expect(await screen.findByText('No transactions yet')).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'View transaction history' })).not.toBeInTheDocument();
+    });
+
+    it('should show transactions fetched after an empty list was cached', async () => {
+      const cache = new InMemoryCache();
+      cache.writeQuery({
+        query: stripeAllChargesQuery,
+        variables: { tenantId },
+        data: { allCharges: { __typename: 'StripeChargeTypeConnection', edges: [] } },
+      });
+
+      render(<Component />, {
+        apolloMocks: [
+          tenantMock,
+          resolveSubscriptionDetailsQuery(),
+          fillAllStripeChargesQuery([transactionHistoryEntryFactory()], tenantId),
+        ],
+        apolloProviderProps: { cache },
+        routerProps: transactionHistoryTabRouterProps,
+      });
+
+      expect(await screen.findByRole('link', { name: 'View transaction history' })).toBeInTheDocument();
+      expect(screen.queryByText('No transactions yet')).not.toBeInTheDocument();
     });
   });
 });
