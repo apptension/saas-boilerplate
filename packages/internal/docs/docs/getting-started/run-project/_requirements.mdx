@@ -52,3 +52,7 @@ These are only needed if you want to run Python code outside of Docker container
 :::note
 Most developers don't need Python installed locally since the backend runs in Docker. Only install these if you want IDE features like autocomplete for Python code.
 :::
+
+:::caution macOS and Python 3.11
+`gevent` has no prebuilt macOS wheel for Python 3.11, so `uv sync` in `packages/backend` builds it from source. Install the Xcode Command Line Tools first (`xcode-select --install`).
+:::
