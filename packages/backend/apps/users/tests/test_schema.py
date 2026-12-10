@@ -380,6 +380,38 @@ class TestUpdateCurrentUserMutation:
         with Image.open(user.profile.avatar.thumbnail) as thumbnail:
             assert thumbnail.getpixel((0, 0)) == 100
 
+    def test_update_avatar_with_big_endian_16_bit_grayscale_tiff(self, api_client, user_factory):
+        user = user_factory(profile__first_name="FIRSTNAME", profile__last_name="LASTNAME")
+        source = BytesIO()
+        Image.new("I;16B", (512, 512), 40000).save(source, "TIFF", compression="tiff_adobe_deflate")
+        avatar_file = SimpleUploadedFile("avatar_16_bit_big_endian.png", source.getvalue(), content_type="image/png")
+        query = '''
+            mutation($input: UpdateCurrentUserMutationInput!)  {
+              updateCurrentUser(input: $input) {
+                userProfile {
+                  user {
+                    avatar
+                  }
+                }
+              }
+            }
+        '''
+
+        api_client.force_authenticate(user)
+
+        response = file_graphql_query(
+            query,
+            client=api_client,
+            variables={"input": {}},
+            files={"avatar": avatar_file},
+            graphql_url=API_GRAPHQL_PATH,
+        )
+        executed = json.loads(response.content)
+        user.profile.refresh_from_db()
+        assert "errors" not in executed
+        with Image.open(user.profile.avatar.thumbnail) as thumbnail:
+            assert thumbnail.getpixel((0, 0)) == 156
+
     def test_update_avatar_with_16_bit_grayscale_png_keeps_transparency(self, api_client, user_factory):
         user = user_factory(profile__first_name="FIRSTNAME", profile__last_name="LASTNAME")
         size = 512

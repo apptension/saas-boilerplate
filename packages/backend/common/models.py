@@ -25,6 +25,9 @@ class ImageWithThumbnailMixin:
                 # 32-bit grayscale has no fixed range: keep 8-bit values as they are and fit larger ones into 8 bits
                 maximum = image.getextrema()[1]
                 divisor = 1 if maximum <= 255 else 256 if maximum <= 65535 else maximum / 255
+            elif image.mode != "I;16":
+                # point() takes only I and I;16, so the big-endian and native 16-bit modes go through I
+                image = image.convert("I")
             image = image.point(lambda value: value / divisor).convert("L")
             if alpha is not None:
                 image.putalpha(alpha)
