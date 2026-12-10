@@ -23,10 +23,11 @@ module.exports = {
       const root = findEslintRoot(file);
       groups.set(root, [...(groups.get(root) ?? []), path.relative(root, file)]);
     }
-    // --fix can clear a suppressed violation, which leaves its suppression unmatched; CI's lint still fails on that
+    // --fix can clear a suppressed violation, which leaves its suppression unmatched; CI's lint still fails on that.
+    // -- stops a package-relative path that starts with "-" from being read as an option
     return [...groups].map(
       ([root, groupFiles]) =>
-        `pnpm --dir ${quote(root)} exec eslint --fix --max-warnings=0 --no-warn-ignored --pass-on-unpruned-suppressions ${groupFiles
+        `pnpm --dir ${quote(root)} exec eslint --fix --max-warnings=0 --no-warn-ignored --pass-on-unpruned-suppressions -- ${groupFiles
           .map(quote)
           .join(' ')}`
     );
