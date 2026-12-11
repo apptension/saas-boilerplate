@@ -237,6 +237,11 @@ else:
     DB_CONNECTION = json.loads(env("DB_CONNECTION"))
     DB_PROXY_ENDPOINT = env("DB_PROXY_ENDPOINT", default=None)
 
+    # CONN_MAX_AGE=0: close the connection at the end of each request. The backend runs on ASGI,
+    # where Django says to disable persistent connections and use a backend pool instead:
+    # https://docs.djangoproject.com/en/5.2/ref/databases/#persistent-connections
+    # RDS Proxy (DB_PROXY_ENDPOINT) is that pool on AWS. DB_CONN_MAX_AGE applies to DATABASE_URL only.
+    # connect_timeout: fail after 30 seconds instead of waiting on TCP retries when the host cannot be reached.
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
@@ -245,6 +250,8 @@ else:
             "PASSWORD": DB_CONNECTION["password"],
             "HOST": DB_PROXY_ENDPOINT or DB_CONNECTION["host"],
             "PORT": DB_CONNECTION["port"],
+            "CONN_MAX_AGE": 0,
+            "OPTIONS": {"connect_timeout": 30},
         },
     }
 
@@ -640,13 +647,12 @@ WEB_APP_URL = env("WEB_APP_URL", default="http://localhost:3000")
 API_URL = env("API_URL", default="http://localhost:5001")
 
 # WebAuthn/Passkey Settings
-# SECURITY: Set to True to temporarily skip signature verification for backwards compatibility
-# This should be False in production once all passkeys have been re-registered
-WEBAUTHN_SKIP_SIGNATURE_VERIFICATION = env.bool("WEBAUTHN_SKIP_SIGNATURE_VERIFICATION", default=True)
+# Passkey signatures are always verified; there is no setting to disable that.
 # Allow origin mismatch during development only
 WEBAUTHN_ALLOW_ORIGIN_MISMATCH = env.bool("WEBAUTHN_ALLOW_ORIGIN_MISMATCH", default=IS_LOCAL_DEBUG)
-# Strict sign count verification (detects cloned authenticators)
-WEBAUTHN_STRICT_SIGN_COUNT = env.bool("WEBAUTHN_STRICT_SIGN_COUNT", default=False)
+# Strict sign count verification: reject the login and deactivate the passkey when the
+# authenticator's counter goes backwards (a sign of a cloned authenticator)
+WEBAUTHN_STRICT_SIGN_COUNT = env.bool("WEBAUTHN_STRICT_SIGN_COUNT", default=True)
 
 UPLOADED_DOCUMENT_SIZE_LIMIT = env.int("UPLOADED_DOCUMENT_SIZE_LIMIT", default=10 * 1024 * 1024)
 USER_DOCUMENTS_NUMBER_LIMIT = env.int("USER_DOCUMENTS_NUMBER_LIMIT", default=10)
