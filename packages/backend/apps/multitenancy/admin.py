@@ -14,7 +14,7 @@ class TenantMembershipAdmin(admin.ModelAdmin):
     list_display = ("id", "role", "user_display", "invitee_email_display", "tenant", "status_display", "created_at")
     list_filter = ("is_accepted", "role", "tenant__name", "created_at")
     search_fields = ("user__email", "invitee_email_address", "tenant__name")
-    readonly_fields = ("created_at", "updated_at", "invitation_accepted_at")
+    readonly_fields = ("is_accepted", "invitation_accepted_at", "created_at", "updated_at")
     list_select_related = ("user", "tenant")
 
     def get_queryset(self, request):
@@ -24,11 +24,11 @@ class TenantMembershipAdmin(admin.ModelAdmin):
         """
         return models.TenantMembership.objects.get_all()
 
-    def formfield_for_foreignkey(self, db_field, request, **kwargs):
-        # An invitation has no user until the invitee registers
-        if db_field.name == "user":
-            kwargs["required"] = False
-        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+    def get_readonly_fields(self, request, obj=None):
+        # Who a membership belongs to and whether it is accepted change only through the invitation flow
+        if obj:
+            return ("user", "invitee_email_address", *self.readonly_fields)
+        return self.readonly_fields
 
     def user_display(self, obj):
         """Display user information or indicate pending invitation"""

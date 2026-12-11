@@ -123,3 +123,25 @@ class TestTenantMembershipAdmin:
         membership.refresh_from_db()
         assert membership.role == TenantUserRole.ADMIN
         assert membership.user is None
+
+    def test_change_form_saves_accepted_membership_without_invitee_email(self, tenant_membership_factory, admin_user):
+        """An admin can change the role of a member added without an invitation, and cannot unlink its user"""
+        membership = tenant_membership_factory(is_accepted=True, invitee_email_address="", role=TenantUserRole.MEMBER)
+        user = membership.user
+        admin = TenantMembershipAdmin(TenantMembership, AdminSite())
+        request = RequestFactory().post('/admin/multitenancy/tenantmembership/')
+        request.user = admin_user
+
+        form_class = admin.get_form(request, membership, change=True)
+        assert not {"user", "invitee_email_address", "is_accepted"} & set(form_class.base_fields)
+
+        data = {k: v for k, v in model_to_dict(membership, fields=form_class.base_fields).items() if v is not None}
+        data["role"] = TenantUserRole.ADMIN
+        form = form_class(data=data, instance=membership)
+
+        assert form.is_valid(), form.errors
+        form.save()
+        membership.refresh_from_db()
+        assert membership.role == TenantUserRole.ADMIN
+        assert membership.user == user
+        assert membership.is_accepted is True
