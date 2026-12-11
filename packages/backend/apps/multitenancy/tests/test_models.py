@@ -53,3 +53,21 @@ class TestTenantMembership:
             pass
         else:
             assert False, "IntegrityError not raised"
+
+    def test_model_str_with_user(self, tenant_membership_factory):
+        """Test __str__ method with user"""
+        membership = tenant_membership_factory(is_accepted=True)
+        result = str(membership)
+
+        assert membership.user.email in result
+        assert membership.tenant.name in result
+        assert membership.role in result
+
+    def test_model_str_without_user(self, tenant_membership_factory):
+        """Test __str__ method without user (pending invitation)"""
+        membership = tenant_membership_factory(user=None, is_accepted=False, invitee_email_address="test@example.com")
+        result = str(membership)
+
+        assert "test@example.com" in result
+        assert "pending" in result
+        assert membership.tenant.name in result

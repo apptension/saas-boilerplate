@@ -164,7 +164,10 @@ class TenantMembership(TimestampedMixin, models.Model):
         ]
 
     def __str__(self):
-        return f"{self.user.email} {self.tenant.name} {self.role}"
+        if self.user:
+            return f"{self.user.email} - {self.tenant.name} - {self.role}"
+        else:
+            return f"{self.invitee_email_address} (pending) - {self.tenant.name} - {self.role}"
 
 
 class ActionLog(TimestampedMixin, models.Model):
