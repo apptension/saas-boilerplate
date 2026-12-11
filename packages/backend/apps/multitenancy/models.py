@@ -2,11 +2,9 @@ import hashid_field
 
 from django.db import models, IntegrityError, transaction
 from django.conf import settings
-from django.core.exceptions import ValidationError
 from django.utils.text import slugify
 from django.db.models import UniqueConstraint, Q
 from django.core.cache import cache
-from django.utils import timezone
 
 from . import constants
 from .managers import TenantManager, TenantMembershipManager
@@ -170,19 +168,6 @@ class TenantMembership(TimestampedMixin, models.Model):
             return f"{self.user.email} - {self.tenant.name} - {self.role}"
         else:
             return f"{self.invitee_email_address} (pending) - {self.tenant.name} - {self.role}"
-
-    def save(self, *args, **kwargs):
-        if self.is_accepted and not self.invitation_accepted_at:
-            self.invitation_accepted_at = timezone.now()
-
-        elif not self.is_accepted:
-            self.invitation_accepted_at = None
-
-        super().save(*args, **kwargs)
-
-    def clean(self):
-        if not self.is_accepted and self.invitation_accepted_at:
-            raise ValidationError("Pending invitations cannot have an accepted date")
 
 
 class ActionLog(TimestampedMixin, models.Model):

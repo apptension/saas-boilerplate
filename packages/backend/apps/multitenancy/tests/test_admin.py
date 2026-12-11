@@ -1,6 +1,5 @@
 import pytest
 from django.contrib.admin.sites import AdminSite
-from django.contrib.messages.storage.fallback import FallbackStorage
 from django.test import RequestFactory
 
 from ..admin import TenantMembershipAdmin
@@ -102,60 +101,3 @@ class TestTenantMembershipAdmin:
 
         assert "Pending" in result
         assert "orange" in result
-
-    def test_accept_invitations_action(self, tenant_membership_factory, admin_user):
-        """Test bulk accept invitations action"""
-        # Create pending memberships
-        pending1 = tenant_membership_factory(is_accepted=False)
-        pending2 = tenant_membership_factory(is_accepted=False)
-
-        site = AdminSite()
-        admin = TenantMembershipAdmin(TenantMembership, site)
-        request = RequestFactory().post('/admin/multitenancy/tenantmembership/')
-        request.user = admin_user
-
-        # Mock messages framework
-        setattr(request, 'session', 'session')
-        messages = FallbackStorage(request)
-        setattr(request, '_messages', messages)
-
-        queryset = TenantMembership.objects.get_all().filter(id__in=[pending1.id, pending2.id])
-
-        # Execute action
-        admin.accept_invitations(request, queryset)
-
-        # Verify
-        pending1.refresh_from_db()
-        pending2.refresh_from_db()
-
-        assert pending1.is_accepted is True
-        assert pending2.is_accepted is True
-        assert pending1.invitation_accepted_at is not None
-        assert pending2.invitation_accepted_at is not None
-
-    def test_accept_invitations_action_ignores_already_accepted(self, tenant_membership_factory, admin_user):
-        """Test bulk accept action only affects pending invitations"""
-        # Create one accepted and one pending
-        accepted = tenant_membership_factory(is_accepted=True)
-        pending = tenant_membership_factory(is_accepted=False)
-
-        site = AdminSite()
-        admin = TenantMembershipAdmin(TenantMembership, site)
-        request = RequestFactory().post('/admin/multitenancy/tenantmembership/')
-        request.user = admin_user
-
-        # Mock messages framework
-        setattr(request, 'session', 'session')
-        messages = FallbackStorage(request)
-        setattr(request, '_messages', messages)
-
-        queryset = TenantMembership.objects.get_all().filter(id__in=[accepted.id, pending.id])
-
-        # Execute action
-        admin.accept_invitations(request, queryset)
-
-        # Verify only pending was affected
-        pending.refresh_from_db()
-
-        assert pending.is_accepted is True
-        assert pending.invitation_accepted_at is not None

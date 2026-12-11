@@ -1,5 +1,4 @@
 from django.contrib import admin
-from django.utils import timezone
 from django.utils.html import format_html
 
 from . import models
@@ -16,7 +15,6 @@ class TenantMembershipAdmin(admin.ModelAdmin):
     list_filter = ("is_accepted", "role", "tenant__name", "created_at")
     search_fields = ("user__email", "invitee_email_address", "tenant__name")
     readonly_fields = ("created_at", "updated_at", "invitation_accepted_at")
-    actions = ["accept_invitations"]
 
     def get_queryset(self, request):
         """
@@ -48,15 +46,8 @@ class TenantMembershipAdmin(admin.ModelAdmin):
     def status_display(self, obj):
         """Display invitation status with color coding"""
         if obj.is_accepted:
-            return format_html('<span style="color: green;">✓ Accepted</span>')
+            return format_html('<span style="color: {};">{}</span>', "green", "✓ Accepted")
         else:
-            return format_html('<span style="color: orange;">⏳ Pending</span>')
+            return format_html('<span style="color: {};">{}</span>', "orange", "⏳ Pending")
 
     status_display.short_description = "Status"
-
-    @admin.action(description="Accept selected invitations")
-    def accept_invitations(self, request, queryset):
-        """Accept pending invitations"""
-        pending = queryset.filter(is_accepted=False)
-        count = pending.update(is_accepted=True, invitation_accepted_at=timezone.now())
-        self.message_user(request, f"Successfully accepted {count} invitation(s).")
