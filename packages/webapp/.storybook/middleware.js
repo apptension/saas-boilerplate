@@ -139,10 +139,16 @@ const handleSendEmail = async (req, res) => {
     socketTimeout: SMTP_TIMEOUT_MS,
   });
 
+  let info;
   try {
-    await transport.sendMail({ from, to: recipient, subject: email.subject, html: email.html });
+    info = await transport.sendMail({ from, to: recipient, subject: email.subject, html: email.html });
   } catch (error) {
     return sendJson(res, 502, { error: `Could not send through SMTP at ${host}:${port}: ${describeError(error)}` });
+  }
+
+  // nodemailer resolves when the server accepts at least one address of a list.
+  if (info.rejected && info.rejected.length > 0) {
+    return sendJson(res, 502, { error: `SMTP at ${host}:${port} rejected: ${info.rejected.join(', ')}` });
   }
 
   return sendJson(res, 200, { ok: true });
