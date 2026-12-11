@@ -1231,9 +1231,6 @@ importers:
       express:
         specifier: ^4.19.2
         version: 4.22.1
-      nodemailer:
-        specifier: ^6.9.13
-        version: 6.9.13
       yaml:
         specifier: ^2.3.4
         version: 2.4.2
@@ -12961,10 +12958,6 @@ packages:
   nodemailer@10.6.4:
     resolution: {integrity: sha512-uyC6SAynzDI8ANWhtOHb0crABGYgcCGXDLaavYYIH/NqL8upzRfAL/SW8LXPPx93JVFAqKMV6TFTPTc1HfRvxQ==}
     engines: {node: '>=20.0.0'}
-
-  nodemailer@6.9.13:
-    resolution: {integrity: sha512-7o38Yogx6krdoBf3jCAqnIN4oSQFx+fMa0I7dK1D+me9kBxx12D+/33wSb+fhOCtIxvYJ+4x4IMEhmhCKfAiOA==}
-    engines: {node: '>=6.0.0'}
 
   normalize-package-data@2.5.0:
     resolution: {integrity: sha512-/5CMN3T0R4XTj4DcGaexo+roZSdSFW/0AOOTROrjxzCG1wrWXEsGbRKevjlIL+ZDE4sZlJr5ED4YW0yqmkK+eA==}
@@ -33531,8 +33524,6 @@ snapshots:
       ssh2: 1.17.0
 
   nodemailer@10.6.4: {}
-
-  nodemailer@6.9.13: {}
 
   normalize-package-data@2.5.0:
     dependencies:
