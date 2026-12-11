@@ -25,9 +25,9 @@ class TenantMembershipAdmin(admin.ModelAdmin):
         return models.TenantMembership.objects.get_all()
 
     def get_readonly_fields(self, request, obj=None):
-        # Who a membership belongs to and whether it is accepted change only through the invitation flow
+        # Who a membership belongs to, its tenant and whether it is accepted change only through the invitation flow
         if obj:
-            return ("user", "invitee_email_address", *self.readonly_fields)
+            return ("user", "invitee_email_address", "tenant", *self.readonly_fields)
         return self.readonly_fields
 
     def user_display(self, obj):
