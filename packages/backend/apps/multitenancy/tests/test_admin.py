@@ -2,6 +2,7 @@ import pytest
 from django.contrib.admin.sites import AdminSite
 from django.forms.models import model_to_dict
 from django.test import RequestFactory
+from django.utils import timezone
 
 from ..admin import TenantMembershipAdmin
 from ..constants import TenantUserRole
@@ -146,3 +147,50 @@ class TestTenantMembershipAdmin:
         assert membership.user == user
         assert membership.tenant == tenant
         assert membership.is_accepted is True
+
+    def test_add_form_creates_accepted_membership_with_timestamp(self, user, tenant_factory, admin_user):
+        """An admin can add a member directly, and the acceptance date is set"""
+        tenant = tenant_factory()
+        admin = TenantMembershipAdmin(TenantMembership, AdminSite())
+        request = RequestFactory().post('/admin/multitenancy/tenantmembership/add/')
+        request.user = admin_user
+
+        form_class = admin.get_form(request, None, change=False)
+        data = {
+            "user": user.pk,
+            "creator": admin_user.pk,
+            "tenant": tenant.pk,
+            "role": TenantUserRole.MEMBER,
+            "is_accepted": True,
+            "invitee_email_address": user.email,
+        }
+        form = form_class(data=data)
+        assert form.is_valid(), form.errors
+        admin.save_model(request, form.save(commit=False), form, change=False)
+
+        membership = TenantMembership.objects.get(user=user, tenant=tenant)
+        assert membership.is_accepted is True
+        assert membership.invitation_accepted_at is not None
+
+    def test_change_form_keeps_acceptance_made_meanwhile(self, tenant_membership_factory, admin_user):
+        """Saving a role change does not revert an invitation accepted after the form was opened"""
+        membership = tenant_membership_factory(is_accepted=False, role=TenantUserRole.MEMBER)
+        admin = TenantMembershipAdmin(TenantMembership, AdminSite())
+        request = RequestFactory().post('/admin/multitenancy/tenantmembership/')
+        request.user = admin_user
+
+        form_class = admin.get_form(request, membership, change=True)
+        data = {k: v for k, v in model_to_dict(membership, fields=form_class.base_fields).items() if v is not None}
+        data["role"] = TenantUserRole.ADMIN
+        form = form_class(data=data, instance=membership)
+        assert form.is_valid(), form.errors
+
+        TenantMembership.objects.get_all().filter(pk=membership.pk).update(
+            is_accepted=True, invitation_accepted_at=timezone.now()
+        )
+        admin.save_model(request, form.save(commit=False), form, change=True)
+
+        membership.refresh_from_db()
+        assert membership.role == TenantUserRole.ADMIN
+        assert membership.is_accepted is True
+        assert membership.invitation_accepted_at is not None

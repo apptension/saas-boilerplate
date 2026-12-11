@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.utils import timezone
 from django.utils.html import format_html
 
 from . import models
@@ -14,7 +15,7 @@ class TenantMembershipAdmin(admin.ModelAdmin):
     list_display = ("id", "role", "user_display", "invitee_email_display", "tenant", "status_display", "created_at")
     list_filter = ("is_accepted", "role", "tenant__name", "created_at")
     search_fields = ("user__email", "invitee_email_address", "tenant__name")
-    readonly_fields = ("is_accepted", "invitation_accepted_at", "created_at", "updated_at")
+    readonly_fields = ("invitation_accepted_at", "created_at", "updated_at")
     list_select_related = ("user", "tenant")
 
     def get_queryset(self, request):
@@ -27,8 +28,17 @@ class TenantMembershipAdmin(admin.ModelAdmin):
     def get_readonly_fields(self, request, obj=None):
         # Who a membership belongs to, its tenant and whether it is accepted change only through the invitation flow
         if obj:
-            return ("user", "invitee_email_address", "tenant", *self.readonly_fields)
+            return ("user", "invitee_email_address", "tenant", "is_accepted", *self.readonly_fields)
         return self.readonly_fields
+
+    def save_model(self, request, obj, form, change):
+        if change:
+            # Write only what the form changed, so an invitation accepted meanwhile is not reverted
+            obj.save(update_fields=[*form.changed_data, "updated_at"])
+            return
+        if obj.is_accepted:
+            obj.invitation_accepted_at = timezone.now()
+        obj.save()
 
     def user_display(self, obj):
         """Display user information or indicate pending invitation"""
