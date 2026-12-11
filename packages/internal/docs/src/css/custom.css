@@ -491,6 +491,15 @@ html[data-theme='dark'] .theme-doc-sidebar-container {
   border-right-color: var(--sb-gray-200);
 }
 
+/* Size the sticky sidebar to its menu instead of the full viewport height,
+   so the footer does not push a short menu up under the navbar (#270).
+   A menu taller than the viewport scrolls inside this box. */
+.theme-doc-sidebar-container > div:first-child {
+  height: unset;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
 .menu {
   padding: 0.75rem !important;
   font-size: 0.8125rem;
@@ -3466,10 +3475,4 @@ html[data-theme='dark'] .section-divider::after {
   .main-wrapper {
     padding: 0;
   }
-}
-
-aside > div:first-child  {
-  height: unset;
-  overflow-y: auto;
-  overflow-x: hidden;
 }
