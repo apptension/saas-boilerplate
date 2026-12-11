@@ -114,8 +114,10 @@ const handleSendEmail = async (req, res) => {
     // The renderer reads this once, when it loads. A relative URL would resolve against Mailcatcher, so point it at
     // the assets Storybook serves from public/email-assets, as the backend points it at the web app. The port the
     // server listens on stays valid for the whole session; the client's Host header may name a short-lived tunnel.
-    if (!process.env.VITE_EMAIL_ASSETS_URL) {
-      process.env.VITE_EMAIL_ASSETS_URL = `http://localhost:${req.socket.localPort}/email-assets`;
+    // A relative value, such as the commented `/email-assets` in .env.shared, gets the same origin.
+    const assetsUrl = process.env.VITE_EMAIL_ASSETS_URL || '/email-assets';
+    if (assetsUrl.startsWith('/')) {
+      process.env.VITE_EMAIL_ASSETS_URL = `http://localhost:${req.socket.localPort}${assetsUrl}`;
     }
     // Loaded once: a template rebuilt while Storybook runs is picked up after a restart.
     renderEmail = require(RENDERER_PATH).renderEmail;
@@ -146,9 +148,11 @@ const handleSendEmail = async (req, res) => {
     return sendJson(res, 502, { error: `Could not send through SMTP at ${host}:${port}: ${describeError(error)}` });
   }
 
-  // nodemailer resolves when the server accepts at least one address of a list.
+  // nodemailer resolves when the server accepts at least one address of a list. Name the accepted ones too, so a
+  // retry can leave them out.
   if (info.rejected && info.rejected.length > 0) {
-    return sendJson(res, 502, { error: `SMTP at ${host}:${port} rejected: ${info.rejected.join(', ')}` });
+    const accepted = info.accepted && info.accepted.length > 0 ? `; sent to: ${info.accepted.join(', ')}` : '';
+    return sendJson(res, 502, { error: `SMTP at ${host}:${port} rejected: ${info.rejected.join(', ')}${accepted}` });
   }
 
   return sendJson(res, 200, { ok: true });
