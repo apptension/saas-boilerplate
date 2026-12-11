@@ -15,7 +15,8 @@
       "inputs": [
         "default",
         "{workspaceRoot}/.eslintrc.json",
-        "{workspaceRoot}/eslint.config.js"
+        "{workspaceRoot}/eslint.config.js",
+        "{workspaceRoot}/packages/webapp-libs/webapp-core/eslint.config.js"
       ],
       "cache": true
     },
@@ -35,7 +36,8 @@
       "inputs": [
         "default",
         "{workspaceRoot}/.eslintrc.json",
-        "{workspaceRoot}/eslint.config.js"
+        "{workspaceRoot}/eslint.config.js",
+        "{workspaceRoot}/packages/webapp-libs/webapp-core/eslint.config.js"
       ],
       "cache": true
     }

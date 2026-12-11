@@ -12,7 +12,7 @@
     "translations:extract-and-sync": "pnpm extract-intl:master && pnpm translations:sync",
     "lint": "pnpm run lint:js && pnpm run lint:css",
     "lint:css": "stylelint './src/**/*.ts'",
-    "lint:js": "eslint .",
+    "lint:js": "eslint . --max-warnings=0",
     "verify": "node ./scripts/verify.js",
     "storybook": "pnpm nx run webapp-emails:build && /bin/bash scripts/start-storybook.sh",
     "build-storybook": "storybook build",

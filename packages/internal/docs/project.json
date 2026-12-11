@@ -5,10 +5,11 @@
   "projectType": "library",
   "targets": {
     "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"],
+      "executor": "nx:run-commands",
       "options": {
-        "lintFilePatterns": ["packages/internal/docs/**/*.{js,jsx,ts,tsx}"]
+        "cwd": "packages/internal/docs",
+        "color": true,
+        "commands": ["eslint \"**/*.{js,jsx,ts,tsx}\" --max-warnings=0"]
       }
     },
     "build": {

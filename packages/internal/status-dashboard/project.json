@@ -60,12 +60,11 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"],
+      "executor": "nx:run-commands",
       "options": {
-        "lintFilePatterns": [
-          "packages/internal/status-dashboard/**/*.{ts,tsx,js,jsx}"
-        ]
+        "cwd": "packages/internal/status-dashboard",
+        "color": true,
+        "commands": ["eslint \"**/*.{js,jsx,ts,tsx}\" --max-warnings=0"]
       }
     },
     "deploy": {

@@ -18,15 +18,18 @@ if (!ENV_STAGE || ENV_STAGE === 'local') {
 
 const [serviceName, ...valuesArgv] = process.argv.slice(2);
 
-const values = valuesArgv.reduce((values, arg) => {
-  const [label, value] = arg.split('=');
+const values = valuesArgv.reduce<{ label: string; value: string }[]>(
+  (values, arg) => {
+    const [label, value] = arg.split('=');
 
-  return [...values, { label, value }];
-}, []);
+    return [...values, { label, value }];
+  },
+  []
+);
 
 const s3Client = new S3Client();
 
-function putJsonObject(bucket, key, payload) {
+function putJsonObject(bucket: string, key: string, payload: unknown) {
   return s3Client.send(
     new PutObjectCommand({
       Bucket: bucket,

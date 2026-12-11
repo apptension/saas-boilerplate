@@ -6,3 +6,6 @@
 /.nx/cache
 
 /packages/backend/templates
+
+# Written by eslint --suppress-all and --prune-suppressions
+eslint-suppressions.json

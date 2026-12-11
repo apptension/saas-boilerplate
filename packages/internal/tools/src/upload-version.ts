@@ -12,11 +12,14 @@ const VERSIONS_OBJECT = 'versions.json';
 
 const [servicesArgv, ...valuesArgv] = process.argv.slice(2);
 
-const values = valuesArgv.reduce((values, arg) => {
-  const [label, value] = arg.split('=');
+const values = valuesArgv.reduce<{ label: string; value: string }[]>(
+  (values, arg) => {
+    const [label, value] = arg.split('=');
 
-  return [...values, { label, value }];
-}, []);
+    return [...values, { label, value }];
+  },
+  []
+);
 
 const services = servicesArgv.split(',');
 
@@ -32,7 +35,7 @@ const newVersion = {
 
 type NewVersion = typeof newVersion;
 
-function putJsonObject(payload) {
+function putJsonObject(payload: unknown) {
   return s3Client.send(
     new PutObjectCommand({
       Bucket: VERSIONS_BUCKET,
