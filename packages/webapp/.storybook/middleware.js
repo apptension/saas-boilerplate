@@ -40,6 +40,15 @@ const readJsonBody = (req) =>
 
 const isNonEmptyString = (value) => typeof value === 'string' && value.trim() !== '';
 
+// Node reports a refused connection to a dual-stack host as an AggregateError with an empty message.
+const describeError = (error) => {
+  if (isNonEmptyString(error.message)) {
+    return error.message;
+  }
+  const causes = (error.errors || []).map((cause) => cause.message).filter(isNonEmptyString);
+  return causes.length ? causes.join('; ') : error.code || String(error);
+};
+
 const getSmtpConfig = () => ({
   host: process.env.STORYBOOK_SMTP_HOST || 'localhost',
   port: Number(process.env.STORYBOOK_SMTP_PORT) || 1025,
@@ -88,7 +97,7 @@ const handleSendEmail = async (req, res) => {
   try {
     await transport.sendMail({ from, to: recipient, subject: email.subject, html: email.html });
   } catch (error) {
-    return sendJson(res, 502, { error: `Could not send through SMTP at ${host}:${port}: ${error.message}` });
+    return sendJson(res, 502, { error: `Could not send through SMTP at ${host}:${port}: ${describeError(error)}` });
   }
 
   return sendJson(res, 200, { ok: true });
