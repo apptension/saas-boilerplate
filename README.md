@@ -62,6 +62,7 @@ and seamlessly transition from setup to innovation.
   - You need this one if you want to run `uv sync` command in `packages/backend` or `packages/workers` outside
     docker container
   - You can use [`pyenv`](https://github.com/pyenv/pyenv) for managing multiple Python versions installed on a single machine.
+  - (macOS only, `packages/backend` only) `gevent` has no prebuilt macOS wheel for Python 3.11, so `uv sync` in `packages/backend` builds it from source. Install the Xcode Command Line Tools first (`xcode-select --install`). `packages/workers` does not depend on `gevent`.
 
 ### Fresh installation
 
