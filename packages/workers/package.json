@@ -15,7 +15,6 @@
   "dependencies": {
     "body-parser": "^1.20.2",
     "express": "^4.19.2",
-    "nodemailer": "^10.6.4",
     "yaml": "^2.3.4"
   },
   "devDependencies": {
