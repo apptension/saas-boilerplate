@@ -68,6 +68,10 @@ const handleSendEmail = async (req, res) => {
     return sendJson(res, 400, { error: 'recipient and type are required' });
   }
 
+  if (data === null || typeof data !== 'object' || Array.isArray(data)) {
+    return sendJson(res, 400, { error: 'data must be an object' });
+  }
+
   if (!renderEmail) {
     if (!fs.existsSync(RENDERER_PATH)) {
       return sendJson(res, 500, { error: 'Email renderer not built: run pnpm nx run webapp-emails:build' });
