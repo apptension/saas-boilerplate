@@ -29,8 +29,8 @@ type SendEmailStatus =
 // The Storybook middleware answers with `{ error }`; anything else (a static build answers 404) falls back to the
 // request error itself.
 const getSendErrorMessage = (error: unknown) =>
-  (error as AxiosError<{ error?: string }>).response?.data?.error ??
-  (error instanceof Error ? error.message : String(error));
+  (error as AxiosError<{ error?: string }> | null | undefined)?.response?.data?.error ??
+  (error instanceof Error ? error.message : String(error ?? 'Unknown error'));
 
 const statusText = (status: SendEmailStatus) => {
   switch (status.state) {

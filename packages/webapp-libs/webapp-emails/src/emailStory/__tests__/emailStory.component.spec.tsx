@@ -80,6 +80,16 @@ describe('EmailStory', () => {
     );
   });
 
+  it('shows a failure when the request rejects without an error', async () => {
+    mockedPost.mockRejectedValue(undefined);
+    renderStory();
+
+    await sendTo('dev@example.com');
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Failed: Unknown error'));
+    expect(screen.getByRole('button', { name: /send/i })).toBeEnabled();
+  });
+
   it('disables the button while the email is sending', async () => {
     mockedPost.mockReturnValue(new Promise(() => undefined));
     renderStory();
