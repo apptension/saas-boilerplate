@@ -55,7 +55,7 @@ describe('EmailStory', () => {
   it('shows the server error when sending fails', async () => {
     mockedPost.mockRejectedValue(
       Object.assign(new Error('Request failed with status code 502'), {
-        response: { data: { error: 'Could not reach SMTP at localhost:1025: connect ECONNREFUSED' } },
+        response: { data: { error: 'Could not send through SMTP at localhost:1025: connect ECONNREFUSED 127.0.0.1:1025' } },
       })
     );
     renderStory();
@@ -63,7 +63,7 @@ describe('EmailStory', () => {
     await sendTo('dev@example.com');
 
     expect(await screen.findByRole('status')).toHaveTextContent(
-      'Failed: Could not reach SMTP at localhost:1025: connect ECONNREFUSED'
+      'Failed: Could not send through SMTP at localhost:1025: connect ECONNREFUSED 127.0.0.1:1025'
     );
   });
 
