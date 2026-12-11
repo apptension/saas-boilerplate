@@ -65,7 +65,29 @@ const getSmtpConfig = () => ({
   from: process.env.STORYBOOK_EMAIL_FROM || 'storybook@localhost',
 });
 
+// A browser sends Origin on a cross-site POST. Only the Storybook page itself may send; tools without Origin may too.
+const isSameOrigin = (req) => {
+  const { origin } = req.headers;
+  if (!origin) {
+    return true;
+  }
+  try {
+    return new URL(origin).host === req.headers.host;
+  } catch {
+    return false;
+  }
+};
+
 const handleSendEmail = async (req, res) => {
+  if (!isSameOrigin(req)) {
+    return sendJson(res, 403, { error: 'Requests from other origins are not allowed' });
+  }
+
+  // A JSON content type forces a CORS preflight on cross-origin requests; text/plain would skip it.
+  if (!(req.headers['content-type'] || '').startsWith('application/json')) {
+    return sendJson(res, 415, { error: 'Content-Type must be application/json' });
+  }
+
   let payload;
   try {
     payload = await readJsonBody(req);
@@ -90,9 +112,10 @@ const handleSendEmail = async (req, res) => {
       return sendJson(res, 500, { error: 'Email renderer not built: run pnpm nx run webapp-emails:build' });
     }
     // The renderer reads this once, when it loads. A relative URL would resolve against Mailcatcher, so point it at
-    // the assets Storybook serves from public/email-assets, as the backend points it at the web app.
+    // the assets Storybook serves from public/email-assets, as the backend points it at the web app. The port the
+    // server listens on stays valid for the whole session; the client's Host header may name a short-lived tunnel.
     if (!process.env.VITE_EMAIL_ASSETS_URL) {
-      process.env.VITE_EMAIL_ASSETS_URL = `http://${req.headers.host}/email-assets`;
+      process.env.VITE_EMAIL_ASSETS_URL = `http://localhost:${req.socket.localPort}/email-assets`;
     }
     // Loaded once: a template rebuilt while Storybook runs is picked up after a restart.
     renderEmail = require(RENDERER_PATH).renderEmail;
