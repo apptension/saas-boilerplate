@@ -19,8 +19,36 @@ const require = createRequire(import.meta.url);
 
 dns.setDefaultResultOrder('verbatim');
 
+// Every key webapp-libs/webapp-core/src/config/env.ts reads: add a new key there and here.
+const PROCESS_ENV_KEYS = [
+  'VITE_BASE_API_URL',
+  'VITE_ENVIRONMENT_NAME',
+  'VITE_SENTRY_DSN',
+  'VITE_WEB_APP_URL',
+  'VITE_EMAIL_ASSETS_URL',
+  'PUBLIC_URL',
+  'VITE_CONTENTFUL_SPACE',
+  'VITE_CONTENTFUL_ENV',
+  'VITE_CONTENTFUL_TOKEN',
+  'VITE_STRIPE_PUBLISHABLE_KEY',
+  'VITE_GOOGLE_ANALYTICS_TRACKING_ID',
+  'VITE_ENABLE_SSO',
+  'VITE_ENABLE_PASSKEYS',
+  'VITE_ENABLE_SOCIAL_LOGIN',
+  'VITE_ENABLE_PASSWORD_LOGIN',
+];
+
 export default defineConfig(({ mode }): UserConfig => {
   const env = loadEnv(mode, process.cwd());
+
+  // A key missing from .env reads as undefined, so env.ts falls back to its defaults instead of throwing
+  // "process is not defined" in the dev server.
+  const undefinedProcessEnv = PROCESS_ENV_KEYS.reduce((prev, key) => {
+    return {
+      ...prev,
+      ['process.env.' + key]: 'undefined',
+    };
+  }, {});
 
   // expose .env as process.env instead of import.meta since jest does not import meta yet
   const envWithProcessPrefix = Object.entries(env).reduce((prev, [key, val]) => {
@@ -28,7 +56,7 @@ export default defineConfig(({ mode }): UserConfig => {
       ...prev,
       ['process.env.' + key]: `"${val}"`,
     };
-  }, {});
+  }, undefinedProcessEnv);
 
   return {
     cacheDir: '../../node_modules/.vite/webapp',

@@ -58,6 +58,7 @@
     "autoprefixer": "^10.4.19",
     "inquirer-directory": "^2.2.0",
     "jest-mock": "^29.7.0",
+    "nodemailer": "^10.6.4",
     "postcss": "^8.4.38",
     "postcss-styled-syntax": "^0.6.4",
     "rollup-plugin-node-builtins": "^2.1.2",
