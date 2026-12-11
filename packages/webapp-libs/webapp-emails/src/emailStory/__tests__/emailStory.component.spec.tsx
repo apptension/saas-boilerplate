@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import axios from 'axios';
 
@@ -49,7 +49,7 @@ describe('EmailStory', () => {
 
     await sendTo('dev@example.com');
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Sent, open Mailcatcher at localhost:1080');
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Sent, open Mailcatcher at localhost:1080'));
   });
 
   it('shows the server error when sending fails', async () => {
@@ -62,8 +62,10 @@ describe('EmailStory', () => {
 
     await sendTo('dev@example.com');
 
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Failed: Could not send through SMTP at localhost:1025: connect ECONNREFUSED 127.0.0.1:1025'
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Failed: Could not send through SMTP at localhost:1025: connect ECONNREFUSED 127.0.0.1:1025'
+      )
     );
   });
 
@@ -73,7 +75,9 @@ describe('EmailStory', () => {
 
     await sendTo('dev@example.com');
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Failed: Request failed with status code 404');
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Failed: Request failed with status code 404')
+    );
   });
 
   it('disables the button while the email is sending', async () => {
