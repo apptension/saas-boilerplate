@@ -15,6 +15,7 @@ class TenantMembershipAdmin(admin.ModelAdmin):
     list_filter = ("is_accepted", "role", "tenant__name", "created_at")
     search_fields = ("user__email", "invitee_email_address", "tenant__name")
     readonly_fields = ("created_at", "updated_at", "invitation_accepted_at")
+    list_select_related = ("user", "tenant")
 
     def get_queryset(self, request):
         """
@@ -22,6 +23,12 @@ class TenantMembershipAdmin(admin.ModelAdmin):
         This bypasses the TenantMembershipManager's filtering that only shows accepted memberships.
         """
         return models.TenantMembership.objects.get_all()
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        # An invitation has no user until the invitee registers
+        if db_field.name == "user":
+            kwargs["required"] = False
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     def user_display(self, obj):
         """Display user information or indicate pending invitation"""

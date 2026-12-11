@@ -1,8 +1,10 @@
 import pytest
 from django.contrib.admin.sites import AdminSite
+from django.forms.models import model_to_dict
 from django.test import RequestFactory
 
 from ..admin import TenantMembershipAdmin
+from ..constants import TenantUserRole
 from ..models import TenantMembership
 
 pytestmark = pytest.mark.django_db
@@ -101,3 +103,23 @@ class TestTenantMembershipAdmin:
 
         assert "Pending" in result
         assert "orange" in result
+
+    def test_change_form_saves_invitation_without_user(self, tenant_membership_factory, admin_user):
+        """An admin can change a pending invitation's role without linking a user"""
+        membership = tenant_membership_factory(
+            user=None, is_accepted=False, invitee_email_address="invite@example.com", role=TenantUserRole.MEMBER
+        )
+        admin = TenantMembershipAdmin(TenantMembership, AdminSite())
+        request = RequestFactory().post('/admin/multitenancy/tenantmembership/')
+        request.user = admin_user
+
+        form_class = admin.get_form(request, membership, change=True)
+        data = {k: v for k, v in model_to_dict(membership, fields=form_class.base_fields).items() if v is not None}
+        data["role"] = TenantUserRole.ADMIN
+        form = form_class(data=data, instance=membership)
+
+        assert form.is_valid(), form.errors
+        form.save()
+        membership.refresh_from_db()
+        assert membership.role == TenantUserRole.ADMIN
+        assert membership.user is None
