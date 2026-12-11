@@ -7,7 +7,6 @@ from unittest.mock import Mock, patch, MagicMock
 
 from apps.translations.ai_service import AITranslationService, TranslationResult, is_openai_configured
 
-
 pytestmark = pytest.mark.django_db
 
 

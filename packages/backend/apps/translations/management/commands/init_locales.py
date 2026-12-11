@@ -12,7 +12,6 @@ from django.core.management.base import BaseCommand
 
 from apps.translations.models import Locale
 
-
 # Default locales to create
 DEFAULT_LOCALES = [
     {"code": "en", "name": "English", "native_name": "English", "is_default": True, "rtl": False, "sort_order": 1},

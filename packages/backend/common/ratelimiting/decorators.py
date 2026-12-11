@@ -28,7 +28,6 @@ from django_ratelimit.core import is_ratelimited
 from .config import get_rate_limit, get_rate_limit_config
 from .constants import RateLimitCategory, RateLimitKey
 
-
 logger = logging.getLogger(__name__)
 
 RATE_LIMIT_EXCEEDED_ERROR_MSG = "Rate limit exceeded. Please try again later."

@@ -10,7 +10,6 @@ from django.utils import timezone
 from apps.backup.models import BackupConfig, BackupRecord
 from apps.backup.scheduler import check_and_trigger_backups, _should_run_backup
 
-
 pytestmark = pytest.mark.django_db
 
 

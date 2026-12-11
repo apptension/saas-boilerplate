@@ -9,7 +9,6 @@ from ..serializers import (
     UpdateTenantMembershipSerializer,
 )
 
-
 pytestmark = pytest.mark.django_db
 
 

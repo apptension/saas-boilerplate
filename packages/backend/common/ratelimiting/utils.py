@@ -12,7 +12,6 @@ from django.http import HttpRequest
 
 from .constants import RateLimitKey
 
-
 logger = logging.getLogger(__name__)
 
 

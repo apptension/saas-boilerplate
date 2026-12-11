@@ -15,7 +15,6 @@ from apps.backup.scheduler import _should_run_backup
 from apps.backup.tasks import create_backup
 from apps.multitenancy.models import Tenant
 
-
 pytestmark = pytest.mark.django_db
 
 # Test key - must be exactly 32 bytes (256 bits) for AES-256-GCM

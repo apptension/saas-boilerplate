@@ -8,7 +8,6 @@ from django_ratelimit import ALL
 from django_ratelimit.exceptions import Ratelimited
 from django_ratelimit.core import is_ratelimited
 
-
 logger = logging.getLogger(__name__)
 
 RATE_LIMIT_EXCEEDED_ERROR_MSG = "Rate limit exceeded."

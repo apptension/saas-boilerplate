@@ -236,15 +236,13 @@ class TestCurrentUserQuery:
                 assert tenant["membership"]["invitationToken"] is not None
 
     def test_not_authenticated(self, graphene_client):
-        executed = graphene_client.query(
-            '''
+        executed = graphene_client.query('''
             query {
               currentUser {
                 email
               }
             }
-        '''
-        )
+        ''')
 
         assert executed["data"] == {'currentUser': None}
 

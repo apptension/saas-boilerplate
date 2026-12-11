@@ -15,7 +15,6 @@ from django.contrib.auth import get_user_model
 from apps.translations.models import Locale
 from apps.translations.services import TranslationPublisher
 
-
 User = get_user_model()
 
 

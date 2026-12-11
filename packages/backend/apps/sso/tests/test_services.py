@@ -15,7 +15,6 @@ from apps.multitenancy.models import TenantMembership
 
 from . import factories
 
-
 pytestmark = pytest.mark.django_db
 
 
