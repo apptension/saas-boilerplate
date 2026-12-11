@@ -40,8 +40,9 @@ This allows developers to debug and test their email templates before they are s
    shows "Sent" or "Failed" with the reason, and the email, rendered in English, appears at
    [localhost:1080](http://localhost:1080).
 3. To use another SMTP catcher, set `STORYBOOK_SMTP_HOST` (default `localhost`), `STORYBOOK_SMTP_PORT` (default
-   `1025`) and `STORYBOOK_EMAIL_FROM` (default `storybook@localhost`) before starting Storybook. Restart Storybook
-   after you change a template to send the new version.
+   `1025`) and `STORYBOOK_EMAIL_FROM` (default `storybook@localhost`) before starting Storybook. The email loads its
+   images and fonts from Storybook's own `/email-assets`; set `VITE_EMAIL_ASSETS_URL` to load them from elsewhere.
+   Restart Storybook after you change a template to send the new version.
 
 :::info
 To use Mailcatcher for local development, you need to configure the email backend in your environment.

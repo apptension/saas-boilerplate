@@ -12,6 +12,7 @@ const nodemailer = require('nodemailer');
 
 const RENDERER_PATH = path.resolve(__dirname, '../../webapp-libs/webapp-emails/build/email-renderer/index.umd.js');
 const SMTP_TIMEOUT_MS = 5000;
+const MAX_BODY_BYTES = 1024 * 1024;
 
 let renderEmail;
 
@@ -24,8 +25,17 @@ const sendJson = (res, statusCode, body) => {
 const readJsonBody = (req) =>
   new Promise((resolve, reject) => {
     let body = '';
+    let size = 0;
     req.setEncoding('utf8');
     req.on('data', (chunk) => {
+      size += Buffer.byteLength(chunk);
+      if (size > MAX_BODY_BYTES) {
+        // Drain the rest without buffering it, so the 413 response can still be written.
+        req.removeAllListeners('data');
+        req.resume();
+        reject(Object.assign(new Error('Request body is too large'), { statusCode: 413 }));
+        return;
+      }
       body += chunk;
     });
     req.on('end', () => {
@@ -59,7 +69,10 @@ const handleSendEmail = async (req, res) => {
   let payload;
   try {
     payload = await readJsonBody(req);
-  } catch {
+  } catch (error) {
+    if (error.statusCode) {
+      return sendJson(res, error.statusCode, { error: error.message });
+    }
     return sendJson(res, 400, { error: 'Request body is not valid JSON' });
   }
 
@@ -75,6 +88,11 @@ const handleSendEmail = async (req, res) => {
   if (!renderEmail) {
     if (!fs.existsSync(RENDERER_PATH)) {
       return sendJson(res, 500, { error: 'Email renderer not built: run pnpm nx run webapp-emails:build' });
+    }
+    // The renderer reads this once, when it loads. A relative URL would resolve against Mailcatcher, so point it at
+    // the assets Storybook serves from public/email-assets, as the backend points it at the web app.
+    if (!process.env.VITE_EMAIL_ASSETS_URL) {
+      process.env.VITE_EMAIL_ASSETS_URL = `http://${req.headers.host}/email-assets`;
     }
     // Loaded once: a template rebuilt while Storybook runs is picked up after a restart.
     renderEmail = require(RENDERER_PATH).renderEmail;
