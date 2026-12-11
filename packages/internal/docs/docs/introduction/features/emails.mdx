@@ -32,7 +32,10 @@ emails at the most optimal time for their users.
 Sending test emails is made easy with the ability to send test emails directly from a Storybook to [Mailcatcher](/working-with-sb/dev-tools/mailcatcher) service.
 This allows developers to debug and test their email templates before they are sent to users.
 
-1. Start Mailcatcher: `docker compose -f docker-compose.local.yml up -d mailcatcher`, or the full local stack.
+1. Start Mailcatcher. With the local `.env` files in place (the root `.env` copied from `.env.shared` adds
+   `docker-compose.local.yml`), run `docker compose up -d mailcatcher` from the repository root, or start the full
+   local stack. Without them, run the image on its own:
+   `docker run --rm -d -p 1025:1025 -p 1080:1080 sj26/mailcatcher:v0.9.0`.
 2. Run `pnpm nx storybook webapp`, open any story under **Emails**, type an address and click **Send to:**. The story
    shows "Sent" or "Failed" with the reason, and the email, rendered in English, appears at
    [localhost:1080](http://localhost:1080).
