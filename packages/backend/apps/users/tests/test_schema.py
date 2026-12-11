@@ -1,11 +1,16 @@
 import json
 import os
 import re
+import struct
+import zlib
+from io import BytesIO
 
 import pytest
 from common.acl.helpers import CommonGroups
 from config import settings
+from django.core.files.uploadedfile import SimpleUploadedFile
 from graphene_file_upload.django.testing import file_graphql_query
+from PIL import Image
 from rest_framework_simplejwt.settings import api_settings as jwt_api_settings
 from rest_framework_simplejwt.tokens import RefreshToken, BlacklistedToken, AccessToken
 from .. import models, tokens
@@ -310,6 +315,150 @@ class TestUpdateCurrentUserMutation:
         response_file_name = os.path.split(executed["data"]["updateCurrentUser"]["userProfile"]["user"]["avatar"])[1]
 
         assert user_file_name == response_file_name == "avatar_new.png"
+
+    def test_update_avatar_with_16_bit_grayscale_png(self, api_client, user_factory):
+        user = user_factory(profile__first_name="FIRSTNAME", profile__last_name="LASTNAME")
+        source = BytesIO()
+        Image.new("I;16", (512, 512), 40000).save(source, "PNG")
+        avatar_file = SimpleUploadedFile("avatar_16_bit.png", source.getvalue(), content_type="image/png")
+        query = '''
+            mutation($input: UpdateCurrentUserMutationInput!)  {
+              updateCurrentUser(input: $input) {
+                userProfile {
+                  user {
+                    avatar
+                  }
+                }
+              }
+            }
+        '''
+
+        api_client.force_authenticate(user)
+
+        response = file_graphql_query(
+            query,
+            client=api_client,
+            variables={"input": {}},
+            files={"avatar": avatar_file},
+            graphql_url=API_GRAPHQL_PATH,
+        )
+        executed = json.loads(response.content)
+        user.profile.refresh_from_db()
+        assert "errors" not in executed
+        with Image.open(user.profile.avatar.thumbnail) as thumbnail:
+            assert thumbnail.getpixel((0, 0)) == 156
+
+    def test_update_avatar_with_32_bit_grayscale_image_keeps_8_bit_values(self, api_client, user_factory):
+        user = user_factory(profile__first_name="FIRSTNAME", profile__last_name="LASTNAME")
+        source = BytesIO()
+        Image.new("I", (512, 512), 100).save(source, "TIFF", compression="tiff_adobe_deflate")
+        avatar_file = SimpleUploadedFile("avatar_32_bit.png", source.getvalue(), content_type="image/png")
+        query = '''
+            mutation($input: UpdateCurrentUserMutationInput!)  {
+              updateCurrentUser(input: $input) {
+                userProfile {
+                  user {
+                    avatar
+                  }
+                }
+              }
+            }
+        '''
+
+        api_client.force_authenticate(user)
+
+        response = file_graphql_query(
+            query,
+            client=api_client,
+            variables={"input": {}},
+            files={"avatar": avatar_file},
+            graphql_url=API_GRAPHQL_PATH,
+        )
+        executed = json.loads(response.content)
+        user.profile.refresh_from_db()
+        assert "errors" not in executed
+        with Image.open(user.profile.avatar.thumbnail) as thumbnail:
+            assert thumbnail.getpixel((0, 0)) == 100
+
+    def test_update_avatar_with_big_endian_16_bit_grayscale_tiff(self, api_client, user_factory):
+        user = user_factory(profile__first_name="FIRSTNAME", profile__last_name="LASTNAME")
+        source = BytesIO()
+        Image.new("I;16B", (512, 512), 40000).save(source, "TIFF", compression="tiff_adobe_deflate")
+        avatar_file = SimpleUploadedFile("avatar_16_bit_big_endian.png", source.getvalue(), content_type="image/png")
+        query = '''
+            mutation($input: UpdateCurrentUserMutationInput!)  {
+              updateCurrentUser(input: $input) {
+                userProfile {
+                  user {
+                    avatar
+                  }
+                }
+              }
+            }
+        '''
+
+        api_client.force_authenticate(user)
+
+        response = file_graphql_query(
+            query,
+            client=api_client,
+            variables={"input": {}},
+            files={"avatar": avatar_file},
+            graphql_url=API_GRAPHQL_PATH,
+        )
+        executed = json.loads(response.content)
+        user.profile.refresh_from_db()
+        assert "errors" not in executed
+        with Image.open(user.profile.avatar.thumbnail) as thumbnail:
+            assert thumbnail.getpixel((0, 0)) == 156
+
+    def test_update_avatar_with_16_bit_grayscale_png_keeps_transparency(self, api_client, user_factory):
+        user = user_factory(profile__first_name="FIRSTNAME", profile__last_name="LASTNAME")
+        size = 512
+        rows = b"".join(
+            b"\x00" + b"".join(struct.pack(">H", 0 if x < size // 2 else 40000) for x in range(size))
+            for _ in range(size)
+        )
+
+        def chunk(chunk_type, data):
+            return struct.pack(">I", len(data)) + chunk_type + data + struct.pack(">I", zlib.crc32(chunk_type + data))
+
+        source = (
+            b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 16, 0, 0, 0, 0))
+            + chunk(b"tRNS", struct.pack(">H", 40000))
+            + chunk(b"IDAT", zlib.compress(rows))
+            + chunk(b"IEND", b"")
+        )
+        avatar_file = SimpleUploadedFile("avatar_16_bit_trns.png", source, content_type="image/png")
+        query = '''
+            mutation($input: UpdateCurrentUserMutationInput!)  {
+              updateCurrentUser(input: $input) {
+                userProfile {
+                  user {
+                    avatar
+                  }
+                }
+              }
+            }
+        '''
+
+        api_client.force_authenticate(user)
+
+        response = file_graphql_query(
+            query,
+            client=api_client,
+            variables={"input": {}},
+            files={"avatar": avatar_file},
+            graphql_url=API_GRAPHQL_PATH,
+        )
+        executed = json.loads(response.content)
+        user.profile.refresh_from_db()
+        assert "errors" not in executed
+        with Image.open(user.profile.avatar.thumbnail) as thumbnail:
+            thumbnail = thumbnail.convert("RGBA")
+            assert thumbnail.getpixel((0, 0))[3] == 255
+            assert thumbnail.getpixel((thumbnail.width - 1, 0))[3] == 0
 
     def test_not_authenticated(self, graphene_client):
         query = '''
