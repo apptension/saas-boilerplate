@@ -52,7 +52,7 @@ class TestContentfulSync:
 
         def fetch_page(query):
             skip = query['skip']
-            return entries[skip:skip + query['limit']]
+            return entries[skip : skip + query['limit']]
 
         contentful_sync.client.entries.side_effect = fetch_page
         merge = mocker.spy(db_session, 'merge')
