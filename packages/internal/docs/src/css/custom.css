@@ -491,6 +491,23 @@ html[data-theme='dark'] .theme-doc-sidebar-container {
   border-right-color: var(--sb-gray-200);
 }
 
+/* Size the sticky sidebar to its menu instead of the full viewport height,
+   so the footer does not push a short menu up under the navbar (#270).
+   The inner column keeps a viewport-high cap, so a long menu still scrolls
+   on its own and the collapse button stays pinned below it. A collapsed
+   sidebar keeps the full height, or its expand strip shrinks under the navbar. */
+.theme-doc-sidebar-container:not([class*='docSidebarContainerHidden'])
+  > div:first-child {
+  height: auto;
+}
+
+.theme-doc-sidebar-container:not([class*='docSidebarContainerHidden'])
+  > div:first-child
+  > div {
+  height: auto;
+  max-height: 100vh;
+}
+
 .menu {
   padding: 0.75rem !important;
   font-size: 0.8125rem;

@@ -3735,7 +3735,7 @@ dev = [
     { name = "pytest-faker", specifier = "~=2.0" },
     { name = "pytest-freezer", specifier = ">=0.4.6" },
     { name = "pytest-mock", specifier = "~=3.10" },
-    { name = "ruff", specifier = ">=0.0.261" },
+    { name = "ruff", specifier = "==0.15.0" },
 ]
 
 [[package]]

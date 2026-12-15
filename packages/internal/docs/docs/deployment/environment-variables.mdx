@@ -72,11 +72,13 @@ openssl rand -hex 32
 | `DB_CONNECTION` | ✅ | JSON: `{"host":"...","port":5432,"dbname":"...","username":"...","password":"..."}` |
 | `DB_PROXY_ENDPOINT` | | RDS Proxy endpoint if using connection pooling |
 
+With `DB_CONNECTION`, the backend closes its database connection at the end of each request (`CONN_MAX_AGE=0`). When `DB_PROXY_ENDPOINT` is set, RDS Proxy pools the connections. The backend runs on ASGI, and Django says to [disable persistent connections under ASGI](https://docs.djangoproject.com/en/5.2/ref/databases/#persistent-connections) and use a pool instead. A connection attempt fails after 30 seconds.
+
 ### Connection Settings
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DB_CONN_MAX_AGE` | `60` | How long to keep database connections open (seconds). **Critical for Render.com**: Set to `0` to close connections after each request and prevent connection exhaustion on limited plans |
+| `DB_CONN_MAX_AGE` | `60` | How long to keep database connections open (seconds). Applies to `DATABASE_URL` only: the `DB_CONNECTION` path ignores it. **Critical for Render.com**: Set to `0` to close connections after each request and prevent connection exhaustion on limited plans |
 | `HEALTH_CHECK_CACHE_TTL` | `30` | Cache duration for health check migrations query (seconds). Reduces database load from frequent health checks |
 
 :::warning Render.com Connection Management
