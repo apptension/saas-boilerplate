@@ -1,166 +1,150 @@
 name: Automated code review
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
+  workflow_run:
+    workflows: [Code review request]
+    types: [completed]
+
+permissions: {}
 
 concurrency:
-  group: automated-code-review-${{ github.event.pull_request.number }}
+  group: automated-code-review-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: true
 
 jobs:
-  validate-reviewer:
-    name: Validate reviewer selection
-    runs-on: ubuntu-24.04
-    permissions: {}
-    outputs:
-      provider: ${{ steps.validate.outputs.provider }}
-    steps:
-      - name: Validate AUTOMATED_REVIEWER
-        id: validate
-        env:
-          AUTOMATED_REVIEWER: ${{ vars.AUTOMATED_REVIEWER }}
-        run: |
-          if [ -z "$AUTOMATED_REVIEWER" ]; then
-            echo "::error::AUTOMATED_REVIEWER repository variable is not set. Set it to 'claude' or 'codex' in Settings > Secrets and variables > Actions > Variables."
-            exit 1
-          fi
-          if [ "$AUTOMATED_REVIEWER" != "claude" ] && [ "$AUTOMATED_REVIEWER" != "codex" ]; then
-            echo "::error::AUTOMATED_REVIEWER is set to '$AUTOMATED_REVIEWER', which is not supported. Use 'claude' or 'codex'."
-            exit 1
-          fi
-          echo "provider=$AUTOMATED_REVIEWER" >> "$GITHUB_OUTPUT"
-
-  codex-analysis:
-    name: Codex analysis
-    needs: validate-reviewer
+  gate:
+    name: Resolve pull request
     if: >-
-      always() &&
-      needs.validate-reviewer.result == 'success' &&
-      needs.validate-reviewer.outputs.provider == 'codex' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.actor.login != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    outputs:
+      pr: ${{ steps.pr.outputs.number }}
+      base_ref: ${{ steps.pr.outputs.base_ref }}
+    steps:
+      - name: Validate reviewer and read PR number
+        id: pr
+        env:
+          REVIEWER: ${{ vars.AUTOMATED_REVIEWER }}
+          PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+          BASE_REF: ${{ github.event.workflow_run.pull_requests[0].base.ref }}
+        run: |
+          [ "$REVIEWER" = codex ] || { echo "::error::AUTOMATED_REVIEWER must be 'codex', got '$REVIEWER'"; exit 1; }
+          [[ "$PR" =~ ^[0-9]+$ ]] || { echo "::error::No PR number in workflow_run payload"; exit 1; }
+          echo "number=$PR" >> "$GITHUB_OUTPUT"
+          echo "base_ref=${BASE_REF:-master}" >> "$GITHUB_OUTPUT"
+
+  codex:
+    name: Codex analysis
+    needs: gate
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    environment: code-review
     permissions:
       contents: read
+    outputs:
+      review: ${{ steps.codex.outputs.final-message }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Check out PR head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          path: pr-head
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Compute PR diff
+        env:
+          BASE_REF: ${{ needs.gate.outputs.base_ref }}
         run: |
-          git diff "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}" > pr.diff
+          git -C pr-head diff "origin/$BASE_REF...HEAD" > pr.diff
           echo "Diff size: $(wc -l < pr.diff) lines"
 
       - name: Run Codex review
-        uses: openai/codex-action@v1
+        id: codex
+        uses: openai/codex-action@7c536bb5d85a1862fb9196883f1e73ac7f857114 # v1.15
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          codex-version: 0.175.0
           prompt-file: .github/workflows/prompts/codex-review.md
-          output-file: codex-review-output.md
           sandbox: read-only
           safety-strategy: drop-sudo
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: codex-review-output
-          path: codex-review-output.md
-          retention-days: 1
-          if-no-files-found: error
-
-  post-review:
+  post:
     name: Post review comment
-    needs: codex-analysis
-    if: always() && needs.codex-analysis.result == 'success'
+    needs: [gate, codex]
     runs-on: ubuntu-24.04
     permissions:
       issues: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/download-artifact@v4
+      - name: Check out comment scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: codex-review-output
-          path: codex-review-output
+          persist-credentials: false
+          sparse-checkout: .github/workflows/scripts
 
       - name: Post or update review comment
-        uses: actions/github-script@v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          REVIEW: ${{ needs.codex.outputs.review }}
+          PR: ${{ needs.gate.outputs.pr }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         with:
           script: |
-            const fs = require('fs');
             const path = require('path');
             const { buildMarker, decideCommentAction } = require(
               path.join(process.env.GITHUB_WORKSPACE, '.github/workflows/scripts/dedupe-review-comment.js')
             );
 
-            const headSha = context.payload.pull_request.head.sha;
-            const findings = fs.readFileSync('codex-review-output/codex-review-output.md', 'utf8');
+            const issue_number = Number(process.env.PR);
+            if (!Number.isInteger(issue_number)) throw new Error(`Invalid PR number: ${process.env.PR}`);
+            const headSha = process.env.HEAD_SHA;
+            const findings = (process.env.REVIEW || '').replace(/@(?=[A-Za-z0-9-])/g, '@​');
+            if (!findings.trim()) throw new Error('Empty Codex review');
             const body = `${buildMarker(headSha)}\n## Automated code review (codex)\n\n${findings}`;
+            const { owner, repo } = context.repo;
 
-            const { data: comments } = await github.rest.issues.listComments({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.payload.pull_request.number,
-              per_page: 100,
-            });
-
+            const { data: comments } = await github.rest.issues.listComments({ owner, repo, issue_number, per_page: 100 });
             const decision = decideCommentAction(comments, headSha);
 
             if (decision.action === 'skip') {
               core.info(`Comment already posted for ${headSha}, skipping.`);
             } else if (decision.action === 'update') {
-              await github.rest.issues.updateComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                comment_id: decision.commentId,
-                body,
-              });
+              await github.rest.issues.updateComment({ owner, repo, comment_id: decision.commentId, body });
               core.info(`Updated review comment for ${headSha}.`);
             } else {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: context.payload.pull_request.number,
-                body,
-              });
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
               core.info(`Created review comment for ${headSha}.`);
             }
 
-  automated-code-review:
-    name: Automated Code Review
-    needs: [validate-reviewer, codex-analysis, post-review]
-    if: always()
+  report:
+    name: Report commit status
+    needs: [gate, codex, post]
+    if: always() && needs.gate.result != 'skipped'
     runs-on: ubuntu-24.04
-    permissions: {}
+    permissions:
+      statuses: write
     steps:
-      - name: Check results
+      - name: Set commit status
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          VALIDATE_RESULT: ${{ needs.validate-reviewer.result }}
-          PROVIDER: ${{ needs.validate-reviewer.outputs.provider }}
-          ANALYSIS_RESULT: ${{ needs.codex-analysis.result }}
-          POST_RESULT: ${{ needs.post-review.result }}
-        run: |
-          if [ "$VALIDATE_RESULT" != "success" ]; then
-            echo "::error::AUTOMATED_REVIEWER validation failed. See the validate-reviewer job for details."
-            exit 1
-          fi
-
-          if [ "$PROVIDER" != "codex" ]; then
-            echo "::error::AUTOMATED_REVIEWER is set to '$PROVIDER', which has no review job wired yet. Only 'codex' is implemented."
-            exit 1
-          fi
-
-          if [ "$ANALYSIS_RESULT" != "success" ] && [ "$ANALYSIS_RESULT" != "skipped" ]; then
-            echo "::error::Codex analysis job failed."
-            exit 1
-          fi
-
-          if [ "$POST_RESULT" != "success" ] && [ "$POST_RESULT" != "skipped" ]; then
-            echo "::error::Posting the review comment failed."
-            exit 1
-          fi
-
-          echo "Automated code review passed."
+          OK: ${{ needs.gate.result == 'success' && needs.codex.result == 'success' && needs.post.result == 'success' }}
+        with:
+          script: |
+            const ok = process.env.OK === 'true';
+            await github.rest.repos.createCommitStatus({
+              ...context.repo,
+              sha: context.payload.workflow_run.head_sha,
+              state: ok ? 'success' : 'failure',
+              context: 'Automated code review (codex)',
+              description: ok ? 'Review posted' : 'Review failed, see workflow run',
+              target_url: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+            });

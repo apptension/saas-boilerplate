@@ -1,4 +1,3 @@
-/* eslint-disable */
 export default {
   displayName: 'infra-core',
   preset: '../../../jest.preset.js',

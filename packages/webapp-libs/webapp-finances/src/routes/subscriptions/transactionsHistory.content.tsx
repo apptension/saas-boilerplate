@@ -14,6 +14,7 @@ const TransactionsHistoryContent = () => {
   const { data: currentTenant } = useCurrentTenant();
   const generateTenantPath = useGenerateTenantPath();
   const { data } = useQuery(stripeAllChargesQuery, {
+    fetchPolicy: 'cache-and-network',
     variables: {
       tenantId: currentTenant?.id ?? '',
     },

@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "stop-task-scheduling-executions": "/bin/bash ./scripts/stop-task-scheduling-executions.sh",
-    "lint:js": "eslint .",
+    "lint:js": "eslint . --max-warnings=0",
     "sls": "sls",
     "serverless": "serverless",
     "diff": "echo 'no-diff-available'"
@@ -15,7 +15,6 @@
   "dependencies": {
     "body-parser": "^1.20.2",
     "express": "^4.19.2",
-    "nodemailer": "^6.9.13",
     "yaml": "^2.3.4"
   },
   "devDependencies": {
