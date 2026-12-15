@@ -5,10 +5,11 @@
   "projectType": "library",
   "targets": {
     "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"],
+      "executor": "nx:run-commands",
       "options": {
-        "lintFilePatterns": ["packages/infra/infra-core/**/*.ts"]
+        "cwd": "packages/infra/infra-core",
+        "color": true,
+        "commands": ["eslint \"**/*.ts\" --max-warnings=0"]
       }
     }
   },

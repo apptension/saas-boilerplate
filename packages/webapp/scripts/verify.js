@@ -63,7 +63,8 @@ const runTSCheck = async () => {
 
 const runESlintCheck = async () => {
   try {
-    const { stdout } = await exec('eslint . --fix');
+    // --fix can clear a suppressed violation, which leaves its suppression unmatched; CI's lint still fails on that.
+    const { stdout } = await exec('eslint . --fix --pass-on-unpruned-suppressions');
 
     const lines = stdout
       .split('\n')

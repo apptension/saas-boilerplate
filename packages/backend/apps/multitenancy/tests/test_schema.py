@@ -975,8 +975,11 @@ class TestAllTenantsQuery:
         graphene_client.set_tenant_dependent_context(None, None)
         executed = graphene_client.query(query)
         executed_tenants = executed["data"]["allTenants"]["edges"]
-        for idx, executed_tenant in enumerate(executed_tenants):
-            assert executed_tenant["node"]["id"] == to_global_id("TenantType", str(tenants[idx].id))
+        # allTenants has no ORDER BY, so match each returned tenant by id rather than by position
+        tenant_ids = [to_global_id("TenantType", str(tenant.id)) for tenant in tenants]
+        assert sorted(executed_tenant["node"]["id"] for executed_tenant in executed_tenants) == sorted(tenant_ids)
+        for executed_tenant in executed_tenants:
+            idx = tenant_ids.index(executed_tenant["node"]["id"])
             assert executed_tenant["node"]["name"] == tenants[idx].name
             assert executed_tenant["node"]["slug"] == tenants[idx].slug
             assert executed_tenant["node"]["type"] == tenants[idx].type
