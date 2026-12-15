@@ -1,0 +1,69 @@
+{
+  "src/baseCommand.ts": {
+    "@typescript-eslint/ban-ts-comment": {
+      "count": 1
+    },
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "src/commands/down.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    }
+  },
+  "src/commands/render/deploy.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    },
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/commands/up.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 4
+    }
+  },
+  "src/config/aws.ts": {
+    "@typescript-eslint/ban-ts-comment": {
+      "count": 1
+    }
+  },
+  "src/config/env.ts": {
+    "@typescript-eslint/no-var-requires": {
+      "count": 1
+    }
+  },
+  "src/lib/chamber.ts": {
+    "@typescript-eslint/ban-ts-comment": {
+      "count": 1
+    }
+  },
+  "src/lib/preflight.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    }
+  },
+  "src/lib/ui/healthDashboard.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/lib/ui/renderer.ts": {
+    "@typescript-eslint/no-inferrable-types": {
+      "count": 2
+    },
+    "no-case-declarations": {
+      "count": 1
+    },
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "src/lib/ui/spinner.ts": {
+    "@typescript-eslint/no-inferrable-types": {
+      "count": 1
+    }
+  }
+}

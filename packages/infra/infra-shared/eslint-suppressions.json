@@ -1,0 +1,20 @@
+{
+  "src/stacks/ci/ciEntrypoint.ts": {
+    "@typescript-eslint/no-empty-interface": {
+      "count": 1
+    }
+  },
+  "src/stacks/ci/ciOidcRole.ts": {
+    "@typescript-eslint/no-empty-interface": {
+      "count": 1
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/stacks/ci/ciPipeline.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  }
+}
