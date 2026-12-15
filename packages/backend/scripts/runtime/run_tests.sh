@@ -2,11 +2,9 @@
 
 set -o pipefail
 set -o nounset
-
-# Run ruff check but don't fail on warnings (non-critical rules ignored)
-ruff check . || echo "Ruff check completed"
-
 set -o errexit
+
+ruff check .
 
 if [ "${CI:-}" = "true" ]
 then
