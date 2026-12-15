@@ -1,0 +1,15 @@
+name: Code review request
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  request:
+    name: Request automated code review
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Request review
+        run: echo "Automated code review requested"

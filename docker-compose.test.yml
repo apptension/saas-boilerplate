@@ -1,0 +1,16 @@
+# Used by `backend:test` and `workers:test` through
+# packages/internal/core/scripts/docker-compose-test.js, on top of docker-compose.yml.
+# Publishes no host ports, so test runs never collide with each other or with the dev stack.
+services:
+  backend:
+    volumes:
+      - ./packages/backend/:/app
+      - /app/__pypackages__
+      - /app/node_modules
+      - /app/cdk.out
+
+  workers:
+    volumes:
+      - ./packages/workers/:/app/packages/workers/
+      - /app/packages/workers/node_modules/
+      - /app/packages/workers/__pypackages__/

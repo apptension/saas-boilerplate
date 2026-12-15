@@ -63,9 +63,9 @@
       "executor": "nx:run-commands",
       "options": {
         "color": true,
-        "command": "docker compose run --rm --entrypoint /bin/bash workers /app/packages/workers/scripts/runtime/run_tests.sh"
+        "command": "node packages/internal/core/scripts/docker-compose-test.js workers --entrypoint /bin/bash workers /app/packages/workers/scripts/runtime/run_tests.sh"
       },
-      "dependsOn": ["compose-build-image"]
+      "dependsOn": ["setup"]
     },
     "build": {
       "executor": "nx:run-commands",

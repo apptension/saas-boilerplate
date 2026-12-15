@@ -35,17 +35,17 @@ class ContentfulSync:
                 )
 
     def sync_entries(self):
+        """Sync published entries using Contentful offsets measured in entries."""
         skip = 0
         limit = 1000
 
         instances = []
         while True:
             entries = self.client.entries({'skip': skip, 'limit': limit, 'include': 0})
-            skip += 1
-
             if not entries:
                 break
 
+            skip += len(entries)
             page_instances = [self.sync_entry(entry) for entry in entries]
             instances += list(filter(lambda x: x is not None, page_instances))
 

@@ -8,6 +8,9 @@ const compat = new FlatCompat({
 });
 
 module.exports = [
+  // Codegen output: lint-staged runs `eslint --fix` from the root, which would strip its
+  // `/* eslint-disable */` header and make the committed files drift from the generator.
+  { ignores: ['**/__generated/**'] },
   { plugins: { '@nx': nxEslintPlugin } },
   {
     settings: {

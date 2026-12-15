@@ -14,6 +14,7 @@ import logging
 import asyncio
 from typing import Optional
 
+from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.conf import settings
 from asgiref.sync import sync_to_async
@@ -107,7 +108,9 @@ class AiAssistantConsumer(AsyncJsonWebsocketConsumer):
         """Handle WebSocket disconnection."""
         logger.info(f"AI Assistant WebSocket disconnected: {close_code}")
 
-    @sync_to_async
+    # database_sync_to_async closes an obsolete connection (CONN_MAX_AGE=0) after the call. A websocket
+    # never fires request_finished, so a plain sync_to_async leaves it open until the next consumer event.
+    @database_sync_to_async
     def validate_tenant_access(self) -> bool:
         """Check if user has access to the tenant."""
         try:
