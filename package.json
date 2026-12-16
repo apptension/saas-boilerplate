@@ -78,7 +78,7 @@
     "jest-matcher-utils": "^29.7.0",
     "jest-watch-typeahead": "^2.2.2",
     "lint-staged": "^15.2.2",
-    "nx": "19.6.0",
+    "nx": "22.7.10",
     "nx-cloud": "18.0.1",
     "plop": "^4.0.1",
     "prettier": "^3.7.0",
