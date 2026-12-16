@@ -460,6 +460,38 @@ class TestUpdateCurrentUserMutation:
             assert thumbnail.getpixel((0, 0))[3] == 255
             assert thumbnail.getpixel((thumbnail.width - 1, 0))[3] == 0
 
+    def test_update_avatar_rejects_image_above_pixel_limit(self, api_client, user_factory):
+        user = user_factory(profile__first_name="FIRSTNAME", profile__last_name="LASTNAME")
+        source = BytesIO()
+        # 1-bit keeps the test fast: about 3 MB decoded, a few KB compressed
+        Image.new("1", (5001, 5000)).save(source, "PNG")
+        avatar_file = SimpleUploadedFile("avatar_too_large.png", source.getvalue(), content_type="image/png")
+        query = '''
+            mutation($input: UpdateCurrentUserMutationInput!)  {
+              updateCurrentUser(input: $input) {
+                userProfile {
+                  user {
+                    avatar
+                  }
+                }
+              }
+            }
+        '''
+
+        api_client.force_authenticate(user)
+
+        response = file_graphql_query(
+            query,
+            client=api_client,
+            variables={"input": {}},
+            files={"avatar": avatar_file},
+            graphql_url=API_GRAPHQL_PATH,
+        )
+        executed = json.loads(response.content)
+        user.profile.refresh_from_db()
+        assert executed["errors"][0]["message"] == "GraphQlValidationError"
+        assert user.profile.avatar is None
+
     def test_not_authenticated(self, graphene_client):
         query = '''
             mutation($input: UpdateCurrentUserMutationInput!)  {

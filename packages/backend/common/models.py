@@ -8,9 +8,16 @@ from django.utils.translation import gettext as _
 
 class ImageWithThumbnailMixin:
     FILE_FORMATS = {"jpg": "JPEG", "jpeg": "JPEG", "png": "PNG", "gif": "GIF", "webp": "WEBP"}
+    # A small compressed file can decode to a huge image: a 1 MB PNG can hold over 150 megapixels
+    MAX_IMAGE_PIXELS = 25_000_000
 
     def make_thumbnail(self):
         image = Image.open(self.original)
+        # Image.open reads only the header, so the size is known before any pixel is decoded
+        if image.width * image.height > self.MAX_IMAGE_PIXELS:
+            raise graphql_exceptions.GraphQlValidationError(
+                {self.ERROR_FIELD_NAME: [_("Image dimensions are too large.")]}
+            )
         if image.mode.startswith("I"):
             # Pillow 13 opens 16-bit grayscale as I;16, which resize() rejects, and the output formats are 8-bit
             transparent_value = image.info.pop("transparency", None)
