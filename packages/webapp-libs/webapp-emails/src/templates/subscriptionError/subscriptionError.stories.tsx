@@ -31,9 +31,9 @@ export const Primary: Story = {
 
 export const Mobile: Story = {
   render: Template,
-  parameters: {
+  globals: {
     viewport: {
-      defaultViewport: 'mobile1',
+      value: 'mobile1',
     },
   },
 };

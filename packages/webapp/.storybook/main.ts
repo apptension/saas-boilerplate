@@ -18,6 +18,10 @@ const config: StorybookConfig = {
   core: {},
   async viteFinal(config, options) {
     return mergeConfig(config, {
+      // The Storybook 11 preview has no `process` global, and webapp-core's env.ts reads `process.env.*` keys that .env may not define
+      define: {
+        'process.env': {},
+      },
       resolve: {
         alias: {
           // Resolve stitches.config imports from radix-ui stories to dummy file
