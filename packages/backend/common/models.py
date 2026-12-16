@@ -12,12 +12,17 @@ class ImageWithThumbnailMixin:
     MAX_IMAGE_PIXELS = 25_000_000
 
     def make_thumbnail(self):
-        image = Image.open(self.original)
+        too_large = graphql_exceptions.GraphQlValidationError(
+            {self.ERROR_FIELD_NAME: [_("Image dimensions are too large.")]}
+        )
+        try:
+            image = Image.open(self.original)
+        except Image.DecompressionBombError as error:
+            # Pillow refuses images above twice its own pixel limit while it reads the header
+            raise too_large from error
         # Image.open reads only the header, so the size is known before any pixel is decoded
         if image.width * image.height > self.MAX_IMAGE_PIXELS:
-            raise graphql_exceptions.GraphQlValidationError(
-                {self.ERROR_FIELD_NAME: [_("Image dimensions are too large.")]}
-            )
+            raise too_large
         if image.mode.startswith("I"):
             # Pillow 13 opens 16-bit grayscale as I;16, which reduce() rejects, and the output formats are 8-bit
             transparent_value = image.info.pop("transparency", None)
@@ -27,9 +32,10 @@ class ImageWithThumbnailMixin:
                 # Read before shrinking, so averaging cannot hide the brightest pixel
                 maximum = image.getextrema()[1]
                 divisor = 1 if maximum <= 255 else 256 if maximum <= 65535 else maximum / 255
-            # Shrink to 4x the thumbnail first: the conversions below copy the image at 4 bytes per pixel.
+            # Shrink to 8x the thumbnail first: the conversions below copy the image at 4 bytes per pixel.
+            # 8x keeps the sampled tRNS mask and the averaged edge pixels within a fraction of a thumbnail pixel.
             # resize() takes every I mode, only reduce() (used by thumbnail()) does not
-            scale = min(1, 4 * self.THUMBNAIL_SIZE[0] / image.width, 4 * self.THUMBNAIL_SIZE[1] / image.height)
+            scale = min(1, 8 * self.THUMBNAIL_SIZE[0] / image.width, 8 * self.THUMBNAIL_SIZE[1] / image.height)
             size = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
             alpha = None
             if transparent_value is not None:

@@ -414,12 +414,10 @@ class TestUpdateCurrentUserMutation:
 
     def test_update_avatar_with_16_bit_grayscale_png_keeps_transparency(self, api_client, user_factory):
         user = user_factory(profile__first_name="FIRSTNAME", profile__last_name="LASTNAME")
-        # Above 4x THUMBNAIL_SIZE, so make_thumbnail shrinks the image before it builds the mask
-        size = 1024
-        rows = b"".join(
-            b"\x00" + b"".join(struct.pack(">H", 0 if x < size // 2 else 40000) for x in range(size))
-            for _ in range(size)
-        )
+        # Above 8x THUMBNAIL_SIZE, so make_thumbnail shrinks the image before it builds the mask
+        size = 2048
+        row = b"\x00" + b"".join(struct.pack(">H", 0 if x < size // 2 else 40000) for x in range(size))
+        rows = row * size
 
         def chunk(chunk_type, data):
             return struct.pack(">I", len(data)) + chunk_type + data + struct.pack(">I", zlib.crc32(chunk_type + data))
@@ -461,11 +459,13 @@ class TestUpdateCurrentUserMutation:
             assert thumbnail.getpixel((0, 0))[3] == 255
             assert thumbnail.getpixel((thumbnail.width - 1, 0))[3] == 0
 
-    def test_update_avatar_rejects_image_above_pixel_limit(self, api_client, user_factory):
+    # 5001x5000 is just above MAX_IMAGE_PIXELS; 14000x13000 is above Pillow's own limit, which Image.open enforces
+    @pytest.mark.parametrize("size", [(5001, 5000), (14000, 13000)])
+    def test_update_avatar_rejects_image_above_pixel_limit(self, api_client, user_factory, size):
         user = user_factory(profile__first_name="FIRSTNAME", profile__last_name="LASTNAME")
         source = BytesIO()
-        # 1-bit keeps the test fast: about 3 MB decoded, a few KB compressed
-        Image.new("1", (5001, 5000)).save(source, "PNG")
+        # 1-bit keeps the test fast: at most 23 MB decoded, a few KB compressed
+        Image.new("1", size).save(source, "PNG")
         avatar_file = SimpleUploadedFile("avatar_too_large.png", source.getvalue(), content_type="image/png")
         query = '''
             mutation($input: UpdateCurrentUserMutationInput!)  {
