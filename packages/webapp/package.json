@@ -62,7 +62,7 @@
     "postcss-styled-syntax": "^0.6.4",
     "rollup-plugin-node-builtins": "^2.1.2",
     "rollup-plugin-polyfill-node": "^0.12.0",
-    "storybook": "^10.1.11",
+    "storybook": "^10.6.2",
     "stylelint": "^16.6.0",
     "stylelint-config-standard": "^36.0.0"
   }
