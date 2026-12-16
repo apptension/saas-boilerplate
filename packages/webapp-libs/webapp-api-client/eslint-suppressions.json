@@ -89,11 +89,6 @@
       "count": 1
     }
   },
-  "src/tests/setupTests.ts": {
-    "@typescript-eslint/ban-ts-comment": {
-      "count": 1
-    }
-  },
   "src/tests/utils/factoryCreators.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
