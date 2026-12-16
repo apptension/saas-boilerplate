@@ -19,20 +19,27 @@ class ImageWithThumbnailMixin:
                 {self.ERROR_FIELD_NAME: [_("Image dimensions are too large.")]}
             )
         if image.mode.startswith("I"):
-            # Pillow 13 opens 16-bit grayscale as I;16, which resize() rejects, and the output formats are 8-bit
+            # Pillow 13 opens 16-bit grayscale as I;16, which reduce() rejects, and the output formats are 8-bit
             transparent_value = image.info.pop("transparency", None)
-            alpha = None
-            if transparent_value is not None:
-                # The tRNS key is in the 16-bit range, so keep it as an alpha channel instead of rescaling it
-                alpha = ImageMath.lambda_eval(
-                    lambda args: (args["image"] != transparent_value) * 255, image=image.convert("I")
-                ).convert("L")
             divisor = 256
             if image.mode == "I":
-                # 32-bit grayscale has no fixed range: keep 8-bit values as they are and fit larger ones into 8 bits
+                # 32-bit grayscale has no fixed range: keep 8-bit values as they are and fit larger ones into 8 bits.
+                # Read before shrinking, so averaging cannot hide the brightest pixel
                 maximum = image.getextrema()[1]
                 divisor = 1 if maximum <= 255 else 256 if maximum <= 65535 else maximum / 255
-            elif image.mode != "I;16":
+            # Shrink to 4x the thumbnail first: the conversions below copy the image at 4 bytes per pixel.
+            # resize() takes every I mode, only reduce() (used by thumbnail()) does not
+            scale = min(1, 4 * self.THUMBNAIL_SIZE[0] / image.width, 4 * self.THUMBNAIL_SIZE[1] / image.height)
+            size = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
+            alpha = None
+            if transparent_value is not None:
+                # The tRNS key is in the 16-bit range and must match exactly, so sample the mask instead of averaging
+                alpha = ImageMath.lambda_eval(
+                    lambda args: (args["image"] != transparent_value) * 255,
+                    image=image.resize(size, Image.Resampling.NEAREST).convert("I"),
+                ).convert("L")
+            image = image.resize(size, Image.Resampling.BOX)
+            if image.mode not in ("I", "I;16"):
                 # point() takes only I and I;16, so the big-endian and native 16-bit modes go through I
                 image = image.convert("I")
             image = image.point(lambda value: value / divisor).convert("L")

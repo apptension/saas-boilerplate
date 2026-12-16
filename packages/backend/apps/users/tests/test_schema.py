@@ -414,7 +414,8 @@ class TestUpdateCurrentUserMutation:
 
     def test_update_avatar_with_16_bit_grayscale_png_keeps_transparency(self, api_client, user_factory):
         user = user_factory(profile__first_name="FIRSTNAME", profile__last_name="LASTNAME")
-        size = 512
+        # Above 4x THUMBNAIL_SIZE, so make_thumbnail shrinks the image before it builds the mask
+        size = 1024
         rows = b"".join(
             b"\x00" + b"".join(struct.pack(">H", 0 if x < size // 2 else 40000) for x in range(size))
             for _ in range(size)
