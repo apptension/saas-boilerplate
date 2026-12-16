@@ -158,15 +158,13 @@ def _terminate_other_connections(db_name, db_config, max_wait_seconds=5):
         # First, try to gracefully close connections by setting statement_timeout
         # Then terminate only connections that are idle or blocking
         cursor.execute(
-            sql.SQL(
-                """
+            sql.SQL("""
                 SELECT pg_terminate_backend(pg_stat_activity.pid)
                 FROM pg_stat_activity
                 WHERE pg_stat_activity.datname = %s
                 AND pid <> pg_backend_pid()
                 AND state IN ('idle', 'idle in transaction', 'idle in transaction (aborted)')
-            """
-            ),
+            """),
             [db_name],
         )
         cursor.close()
