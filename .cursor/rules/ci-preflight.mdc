@@ -360,7 +360,7 @@ You may skip certain checks **only** if:
 
 | Scenario | Command |
 |----------|---------|
-| Backend only | `pnpm nx run backend:lint 2>&1 \| tail -15 && pnpm nx run backend:test 2>&1 \| tail -15` |
+| Backend only | `pnpm nx run backend:lint 2>&1 \| tail -15; pnpm nx run backend:test 2>&1 \| tail -15` |
 | Single package | `pnpm nx run <pkg>:lint && pnpm nx run <pkg>:type-check && pnpm nx run <pkg>:test --watchAll=false` |
 | Full webapp | `pnpm nx run webapp:lint && pnpm nx run webapp:type-check && pnpm nx run webapp:test --watchAll=false` |
 | All webapp-libs | `pnpm nx run-many --target=test --all -- --watchAll=false` |

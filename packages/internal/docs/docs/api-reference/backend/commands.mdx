@@ -31,7 +31,7 @@ It does not lint or format the code: run [`backend:lint`](#pnpm-nx-run-backendli
 ### `pnpm nx run backend:lint`
 
 Checks the Python code with `black --check` and `ruff check` (`scripts/runtime/run_lint.sh` script) inside the backend
-Docker container. It changes no file and runs the same commands locally and in CI.
+Docker container. It changes no source file and runs the same commands locally and in CI.
 
 ---
 
@@ -39,7 +39,8 @@ Docker container. It changes no file and runs the same commands locally and in C
 ### `pnpm nx run backend:format`
 
 Rewrites the Python code with `black` and `ruff check --fix` (`scripts/runtime/run_format.sh` script) inside the
-backend Docker container.
+backend Docker container. The rewrites reach your files through the mount that `docker-compose.local.yml` adds, so the
+root `.env` file has to list that file in `COMPOSE_FILE`, as the [default value](../env-files.mdx) does.
 
 ---
 

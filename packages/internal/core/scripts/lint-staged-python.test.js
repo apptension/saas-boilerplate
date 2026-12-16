@@ -200,6 +200,7 @@ test('lockedVersion reads the version of the named package', () => {
   ].join('\n');
   assert.equal(lockedVersion(lock, 'black'), '23.1.0');
   assert.equal(lockedVersion(lock, 'ruff'), null);
+  assert.equal(lockedVersion(lock.replaceAll('\n', '\r\n'), 'black'), '23.1.0');
 });
 
 test('blackExclude reads the exclude regex of the tool.black section', () => {
@@ -220,6 +221,14 @@ test('blackExclude reads the exclude regex of the tool.black section', () => {
     '/(docs)/',
   );
   assert.equal(blackExclude('[tool.black]\nline-length = 120\n'), null);
+  assert.equal(
+    blackExclude(pyproject.replaceAll('\n', '\r\n')),
+    '/(.git|migrations)/',
+  );
+  assert.equal(
+    blackExclude('[tool.black]\nexclude = "/(docs)/"  # generated docs\n'),
+    '/(docs)/',
+  );
   assert.throws(() =>
     blackExclude("[tool.black]\nexclude = '''\n/(docs)/\n'''\n"),
   );

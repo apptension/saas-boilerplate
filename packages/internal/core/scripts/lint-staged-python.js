@@ -17,7 +17,7 @@ const UV_MISSING =
 function lockedVersion(lock, name) {
   const match = lock.match(
     new RegExp(
-      `^\\[\\[package\\]\\]\\nname = "${name}"\\nversion = "([^"]+)"`,
+      `^\\[\\[package\\]\\]\\r?\\nname = "${name}"\\r?\\nversion = "([^"]+)"`,
       'm',
     ),
   );
@@ -28,18 +28,20 @@ function lockedVersion(lock, name) {
 // by name, so the hook passes the same regex as --force-exclude
 function blackExclude(pyproject) {
   const section = pyproject.match(
-    /^\[tool\.black\]\n([\s\S]*?)(?=^\[|(?![\s\S]))/m,
+    /^\[tool\.black\]\r?\n([\s\S]*?)(?=^\[|(?![\s\S]))/m,
   );
   const line = section?.[1].match(/^exclude\s*=\s*(.*?)\s*$/m);
   if (!line) {
     return null;
   }
   const value = line[1];
-  if (/^"(?:[^"\\]|\\.)+"$/.test(value)) {
-    return JSON.parse(value);
+  const basic = value.match(/^("(?:[^"\\]|\\.)+")\s*(?:#.*)?$/);
+  if (basic) {
+    return JSON.parse(basic[1]);
   }
-  if (/^'[^']+'$/.test(value)) {
-    return value.slice(1, -1);
+  const literal = value.match(/^'([^']+)'\s*(?:#.*)?$/);
+  if (literal) {
+    return literal[1];
   }
   throw new Error(`cannot read the [tool.black] exclude value ${value}`);
 }
