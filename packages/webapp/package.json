@@ -34,6 +34,7 @@
     "@formatjs/cli": "^6.2.12",
     "@formatjs/intl-getcanonicallocales": "^2.3.0",
     "@formatjs/intl-pluralrules": "^5.2.14",
+    "@joshwooding/vite-plugin-react-docgen-typescript": "^0.7.0",
     "@originjs/vite-plugin-commonjs": "^1.0.3",
     "@sb/core": "workspace:*",
     "@sb/infra-core": "workspace:*",
