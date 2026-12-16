@@ -46,7 +46,7 @@
       "options": {
         "color": true,
         "cwd": "packages/internal/core",
-        "command": "node --test scripts/docker-compose-test.test.js"
+        "command": "node --test scripts/docker-compose-test.test.js scripts/lint-staged-python.test.js"
       }
     },
     "docker-compose:down": {

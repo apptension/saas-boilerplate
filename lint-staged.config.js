@@ -33,4 +33,5 @@ module.exports = {
     );
   },
   '*.{json,md,html}': 'prettier --write',
+  '*.py': 'node packages/internal/core/scripts/lint-staged-python.js',
 };
