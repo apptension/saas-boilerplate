@@ -26,7 +26,7 @@ const config: StorybookConfig = {
         alias: {
           // Resolve stitches.config imports from radix-ui stories to dummy file
           '../../../../stitches.config': path.resolve(__dirname, './stitches.config.ts').replace(/\\/g, '/'),
-          // Map old @storybook/addon-actions to stub that re-exports from storybook in v10
+          // Map old @storybook/addon-actions to stub that re-exports from storybook
           '@storybook/addon-actions': path.resolve(__dirname, './stubs/addon-actions.ts'),
           // Stub out MSW imports that @vitest/mocker tries to use (requires MSW 2.x but we have 1.x)
           'msw/browser': path.resolve(__dirname, './stubs/msw-browser.ts'),
@@ -40,8 +40,8 @@ const config: StorybookConfig = {
           'graphql',
           '@apollo/client',
         ],
-        // Exclude MSW and vitest mocker from optimization
-        exclude: ['msw', '@vitest/mocker'],
+        // Exclude MSW from optimization
+        exclude: ['msw'],
       },
       build: {
         rollupOptions: {
