@@ -28,7 +28,8 @@ pnpm nx run webapp:build
 ### Backend Changes (Python/Django)
 
 ```bash
-# Backend tests run via Docker
+# Python lint (black --check, ruff check) and tests run via Docker
+pnpm nx run backend:lint
 pnpm nx run backend:test
 
 # JS/infra linting for backend
@@ -105,7 +106,8 @@ pnpm nx run docs:build
 ### When Changing Backend (Python)
 
 ```bash
-# Runs pytest inside Docker container
+# Checks black and ruff, then runs pytest, inside Docker containers
+pnpm nx run backend:lint
 pnpm nx run backend:test
 ```
 
@@ -281,7 +283,8 @@ pnpm nx run-many --target=lint,type-check --projects=webapp,webapp-tenants,webap
 ### Backend Quick Check
 
 ```bash
-# Backend tests with concise output
+# Backend lint and tests with concise output
+pnpm nx run backend:lint 2>&1 | tail -15
 pnpm nx run backend:test 2>&1 | tail -15
 ```
 
@@ -291,7 +294,7 @@ pnpm nx run backend:test 2>&1 | tail -15
 
 Use this to minimize unnecessary checks:
 
-1. **Did you change Python code?** → Run `pnpm nx run backend:test`
+1. **Did you change Python code?** → Run `pnpm nx run backend:lint` and `pnpm nx run backend:test`
 2. **Did you change a specific webapp-lib?** → Run checks only on that package
 3. **Did you change webapp?** → Run `webapp:lint`, `webapp:type-check`, `webapp:test`
 4. **Did you change UI components?** → Also check for test file updates
@@ -346,7 +349,7 @@ echo "=== All checks passed! ==="
 You may skip certain checks **only** if:
 
 1. **Documentation-only changes**: Skip webapp checks, run `docs:lint` and `docs:build`
-2. **Backend-only changes**: Skip webapp checks, run `backend:test`
+2. **Backend-only changes**: Skip webapp checks, run `backend:lint` and `backend:test`
 3. **Infra-only changes**: Skip webapp/backend, run `infra-*:lint` and `infra-*:build`
 
 **Never skip checks for changes that touch multiple packages.**
@@ -357,7 +360,7 @@ You may skip certain checks **only** if:
 
 | Scenario | Command |
 |----------|---------|
-| Backend only | `pnpm nx run backend:test 2>&1 \| tail -15` |
+| Backend only | `pnpm nx run backend:lint 2>&1 \| tail -15 && pnpm nx run backend:test 2>&1 \| tail -15` |
 | Single package | `pnpm nx run <pkg>:lint && pnpm nx run <pkg>:type-check && pnpm nx run <pkg>:test --watchAll=false` |
 | Full webapp | `pnpm nx run webapp:lint && pnpm nx run webapp:type-check && pnpm nx run webapp:test --watchAll=false` |
 | All webapp-libs | `pnpm nx run-many --target=test --all -- --watchAll=false` |

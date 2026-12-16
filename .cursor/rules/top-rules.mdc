@@ -361,6 +361,7 @@ import { FormattedMessage, useIntl } from 'react-intl';
 pnpm nx run webapp-tenants:lint && pnpm nx run webapp-tenants:type-check && pnpm nx run webapp-tenants:test --watchAll=false
 
 # Backend check with summary output
+pnpm nx run backend:lint 2>&1 | tail -15
 pnpm nx run backend:test 2>&1 | tail -15
 
 # Full frontend check (use Nx cache)
@@ -372,7 +373,7 @@ pnpm nx run webapp:build 2>&1 | tail -10
 
 ### Decision Tree for Efficient Checks
 
-1. **Changed Python?** → `pnpm nx run backend:test`
+1. **Changed Python?** → `pnpm nx run backend:lint` and `pnpm nx run backend:test`
 2. **Changed single webapp-lib?** → Run lint/type-check/test on that package only
 3. **Changed webapp?** → Run webapp checks
 4. **Changed GraphQL?** → Regenerate types + type-check

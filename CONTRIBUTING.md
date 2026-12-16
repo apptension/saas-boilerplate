@@ -157,9 +157,10 @@ nx run webapp:type-check
 nx run webapp:test
 ```
 
-Run tests for backend:
+Run lint and tests for backend:
 
 ```bash
+nx run backend:lint
 nx run backend:test
 ```
 

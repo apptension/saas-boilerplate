@@ -23,6 +23,23 @@ Runs tests (`scripts/run_tests.sh` script) inside Docker container using `docker
 The run uses its own Compose project (`docker-compose.yml` plus `docker-compose.test.yml`), which publishes no host
 ports, so it works beside the dev stack and other checkouts. `packages/internal/core/scripts/docker-compose-test.js`
 starts the run and removes that project's containers and volumes when the run ends: pass, fail or Ctrl-C.
+It does not lint or format the code: run [`backend:lint`](#pnpm-nx-run-backendlint) for that.
+
+---
+
+
+### `pnpm nx run backend:lint`
+
+Checks the Python code with `black --check` and `ruff check` (`scripts/runtime/run_lint.sh` script) inside the backend
+Docker container. It changes no file and runs the same commands locally and in CI.
+
+---
+
+
+### `pnpm nx run backend:format`
+
+Rewrites the Python code with `black` and `ruff check --fix` (`scripts/runtime/run_format.sh` script) inside the
+backend Docker container.
 
 ---
 

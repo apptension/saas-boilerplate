@@ -82,6 +82,9 @@ Make sure you have these installed before starting:
 | **Node.js** | 22.19+  | `node -v`          | [nodejs.org](https://nodejs.org)                 |
 | **pnpm**    | 9+      | `pnpm --version`   | [pnpm.io](https://pnpm.io/installation)          |
 | **Docker**  | Latest  | `docker --version` | [docker.com](https://docs.docker.com/get-docker) |
+| **uv**      | 0.9.29+ | `uv --version`     | [docs.astral.sh/uv](https://docs.astral.sh/uv/getting-started/installation/) |
+
+The pre-commit hook needs `uv` to check staged `.py` files in `packages/backend` and `packages/workers`.
 
 <details>
 <summary><strong>Windows Users</strong></summary>
@@ -96,7 +99,6 @@ You must install [WSL 2](https://learn.microsoft.com/en-us/windows/wsl/install) 
 If you want IDE autocomplete for Python code or run backend tests locally:
 
 - Python 3.11 (`python3 --version`)
-- uv 0.9.29 (`uv --version`)
 
 Most developers don't need this since the backend runs in Docker.
 
