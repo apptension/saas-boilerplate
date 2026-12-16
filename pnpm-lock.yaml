@@ -800,8 +800,8 @@ importers:
         specifier: ^1.22.0
         version: 1.22.0(supports-color@8.1.1)
       axios-case-converter:
-        specifier: ^0.9.0
-        version: 0.9.0(axios@1.22.0)
+        specifier: ^0.11.1
+        version: 0.11.1(axios@1.22.0)
       http-status-codes:
         specifier: ^2.3.0
         version: 2.3.0
@@ -7785,10 +7785,10 @@ packages:
     resolution: {integrity: sha512-M0JtH+hlOL5pLQwHOLNYZaXuhqmvS8oExsqB1SBYgA4Dk7u/xx+YdGHXaK5pyUfed5mYXdlYiphWq3G8cRi5JQ==}
     engines: {node: '>=4'}
 
-  axios-case-converter@0.9.0:
-    resolution: {integrity: sha512-G6tOanR1cdIrBtRyiPvR+xXyWCCZacSw8LtT8bmImvpye+XiyoOlLluz0N61IfetznNQ9BeMi5yA0rIyYDr8mQ==}
+  axios-case-converter@0.11.1:
+    resolution: {integrity: sha512-i5hrkBg7SE9jsm2Q+ClznR5DsKcYXChH6Cc3Rhx2p4gdIfJwvvO5/ATcAg/vN2UVzGE2B1eR1O4VuEGkICdJdQ==}
     peerDependencies:
-      axios: '>=0.23.0 <1.0.0'
+      axios: '>=0.23.0 <2.0.0'
 
   axios-proxy-builder@0.1.2:
     resolution: {integrity: sha512-6uBVsBZzkB3tCC8iyx59mCjQckhB8+GQrI9Cop8eC7ybIsvs/KtnNgEBfRMSEa7GqK2VBGUzgjNYMdPIfotyPA==}
@@ -26797,7 +26797,7 @@ snapshots:
 
   axe-core@4.7.0: {}
 
-  axios-case-converter@0.9.0(axios@1.22.0):
+  axios-case-converter@0.11.1(axios@1.22.0):
     dependencies:
       axios: 1.22.0(supports-color@8.1.1)
       camel-case: 4.1.2
