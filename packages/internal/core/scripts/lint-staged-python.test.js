@@ -64,7 +64,10 @@ function runScript(files, { env = {}, withUv = true } = {}) {
 
 const versions = (pkg) => {
   const lock = fs.readFileSync(path.join(rootDir, pkg, 'uv.lock'), 'utf8');
-  const pyproject = fs.readFileSync(path.join(rootDir, pkg, 'pyproject.toml'), 'utf8');
+  const pyproject = fs.readFileSync(
+    path.join(rootDir, pkg, 'pyproject.toml'),
+    'utf8',
+  );
   return {
     black: lockedVersion(lock, 'black'),
     ruff: lockedVersion(lock, 'ruff'),
@@ -92,10 +95,46 @@ test(
     const backendDir = path.join(rootDir, 'packages/backend');
     const workersDir = path.join(rootDir, 'packages/workers');
     assert.deepEqual(calls, [
-      [backendDir, `ruff@${backend.ruff}`, 'check', '--force-exclude', '--', 'apps/users/models.py', 'config/settings.py'],
-      [backendDir, '--from', `black==${backend.black}`, 'black', '--config=pyproject.toml', '--check', `--force-exclude=${backend.exclude}`, '--', 'apps/users/models.py', 'config/settings.py'],
-      [workersDir, `ruff@${workers.ruff}`, 'check', '--force-exclude', '--', 'handler.py'],
-      [workersDir, '--from', `black==${workers.black}`, 'black', '--config=pyproject.toml', '--check', `--force-exclude=${workers.exclude}`, '--', 'handler.py'],
+      [
+        backendDir,
+        `ruff@${backend.ruff}`,
+        'check',
+        '--force-exclude',
+        '--',
+        'apps/users/models.py',
+        'config/settings.py',
+      ],
+      [
+        backendDir,
+        '--from',
+        `black==${backend.black}`,
+        'black',
+        '--config=pyproject.toml',
+        '--check',
+        `--force-exclude=${backend.exclude}`,
+        '--',
+        'apps/users/models.py',
+        'config/settings.py',
+      ],
+      [
+        workersDir,
+        `ruff@${workers.ruff}`,
+        'check',
+        '--force-exclude',
+        '--',
+        'handler.py',
+      ],
+      [
+        workersDir,
+        '--from',
+        `black==${workers.black}`,
+        'black',
+        '--config=pyproject.toml',
+        '--check',
+        `--force-exclude=${workers.exclude}`,
+        '--',
+        'handler.py',
+      ],
     ]);
   },
 );
@@ -113,17 +152,13 @@ test(
   },
 );
 
-test(
-  'passes a path with spaces as one argument',
-  posixOnly,
-  async () => {
-    const { code, calls } = await runScript([
-      path.join(rootDir, 'packages/workers/my dir/a file.py'),
-    ]);
-    assert.equal(code, 0);
-    assert.equal(calls[0].at(-1), 'my dir/a file.py');
-  },
-);
+test('passes a path with spaces as one argument', posixOnly, async () => {
+  const { code, calls } = await runScript([
+    path.join(rootDir, 'packages/workers/my dir/a file.py'),
+  ]);
+  assert.equal(code, 0);
+  assert.equal(calls[0].at(-1), 'my dir/a file.py');
+});
 
 test(
   'stops on the first failing check with its exit code',
@@ -180,7 +215,12 @@ test('blackExclude reads the exclude regex of the tool.black section', () => {
     'exclude = ["migrations"]',
   ].join('\n');
   assert.equal(blackExclude(pyproject), '/(.git|migrations)/');
-  assert.equal(blackExclude("[tool.black]\nexclude = '/(docs)/'\n"), '/(docs)/');
+  assert.equal(
+    blackExclude("[tool.black]\nexclude = '/(docs)/'\n"),
+    '/(docs)/',
+  );
   assert.equal(blackExclude('[tool.black]\nline-length = 120\n'), null);
-  assert.throws(() => blackExclude("[tool.black]\nexclude = '''\n/(docs)/\n'''\n"));
+  assert.throws(() =>
+    blackExclude("[tool.black]\nexclude = '''\n/(docs)/\n'''\n"),
+  );
 });

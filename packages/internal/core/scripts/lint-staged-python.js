@@ -16,7 +16,10 @@ const UV_MISSING =
 
 function lockedVersion(lock, name) {
   const match = lock.match(
-    new RegExp(`^\\[\\[package\\]\\]\\nname = "${name}"\\nversion = "([^"]+)"`, 'm'),
+    new RegExp(
+      `^\\[\\[package\\]\\]\\nname = "${name}"\\nversion = "([^"]+)"`,
+      'm',
+    ),
   );
   return match ? match[1] : null;
 }
@@ -24,7 +27,9 @@ function lockedVersion(lock, name) {
 // black applies its `exclude` only to the files it finds itself, not to files passed
 // by name, so the hook passes the same regex as --force-exclude
 function blackExclude(pyproject) {
-  const section = pyproject.match(/^\[tool\.black\]\n([\s\S]*?)(?=^\[|(?![\s\S]))/m);
+  const section = pyproject.match(
+    /^\[tool\.black\]\n([\s\S]*?)(?=^\[|(?![\s\S]))/m,
+  );
   const line = section?.[1].match(/^exclude\s*=\s*(.*?)\s*$/m);
   if (!line) {
     return null;
@@ -44,7 +49,11 @@ function groupByPackage(files) {
   for (const file of files) {
     for (const pkg of PACKAGES) {
       const relative = path.relative(path.join(rootDir, pkg), file);
-      if (relative && !relative.startsWith('..') && !path.isAbsolute(relative)) {
+      if (
+        relative &&
+        !relative.startsWith('..') &&
+        !path.isAbsolute(relative)
+      ) {
         groups.set(pkg, [...(groups.get(pkg) ?? []), relative]);
         break;
       }
@@ -78,10 +87,14 @@ function main(files) {
     const ruff = lockedVersion(lock, 'ruff');
     const black = lockedVersion(lock, 'black');
     if (!ruff || !black) {
-      console.error(`${pkg}/uv.lock pins no ${ruff ? 'black' : 'ruff'} version`);
+      console.error(
+        `${pkg}/uv.lock pins no ${ruff ? 'black' : 'ruff'} version`,
+      );
       return 1;
     }
-    const exclude = blackExclude(fs.readFileSync(path.join(cwd, 'pyproject.toml'), 'utf8'));
+    const exclude = blackExclude(
+      fs.readFileSync(path.join(cwd, 'pyproject.toml'), 'utf8'),
+    );
     // --force-exclude applies the pyproject.toml excludes to files passed by name;
     // -- stops a path that starts with "-" from being read as an option
     const checks = [
