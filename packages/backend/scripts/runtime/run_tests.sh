@@ -4,15 +4,11 @@ set -o pipefail
 set -o nounset
 set -o errexit
 
-ruff check .
-
 if [ "${CI:-}" = "true" ]
 then
-  black --config=pyproject.toml --check .
   cov_report="xml:cov/coverage.xml"
 else
-   black --config=pyproject.toml .
-   cov_report=html
+  cov_report=html
 fi
 
 env $(cat .test.env | xargs) python ./manage.py makemigrations --check --dry-run

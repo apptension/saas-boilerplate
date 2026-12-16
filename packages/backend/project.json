@@ -43,6 +43,22 @@
       },
       "dependsOn": ["setup", "build-email-renderer"]
     },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "color": true,
+        "command": "docker compose run --rm --no-deps --entrypoint /bin/bash backend ./scripts/runtime/run_lint.sh"
+      },
+      "dependsOn": ["compose-build-image"]
+    },
+    "format": {
+      "executor": "nx:run-commands",
+      "options": {
+        "color": true,
+        "command": "docker compose run --rm --no-deps --entrypoint /bin/bash backend ./scripts/runtime/run_format.sh"
+      },
+      "dependsOn": ["compose-build-image"]
+    },
     "remote-shell": {
       "executor": "nx:run-commands",
       "options": {

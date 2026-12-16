@@ -173,7 +173,10 @@ jobs:
       - name: Lint infra
         run: pnpm nx run backend:lint:js
 
-      - name: Lint & test backend
+      - name: Lint backend
+        run: pnpm nx run backend:lint
+
+      - name: Test backend
         run: pnpm nx run backend:test
 
   # ===========================================================================

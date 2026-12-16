@@ -33,7 +33,11 @@ jobs:
         shell: bash
         run: pnpm nx run backend:lint:js
 
-      - name: Lint & test backend
+      - name: Lint backend
+        shell: bash
+        run: pnpm nx run backend:lint
+
+      - name: Test backend
         shell: bash
         run: pnpm nx run backend:test
 
