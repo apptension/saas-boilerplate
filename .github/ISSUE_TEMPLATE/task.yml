@@ -1,0 +1,47 @@
+name: "\U0001F4CB Task"
+description: Track a unit of work, such as a chore, refactor or tooling change, that is not a bug or a feature proposal
+title: "[Task]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to fill out this task!
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Context / Why
+      description: Why this work is needed. Describe the current situation and the problem it causes.
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What needs to be done
+      description: A clear and concise description of the work. If you intend to submit a PR for this issue, tell us in the description.
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance Criteria
+      description: How we will know the task is done. A checklist works well.
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: related-links
+    attributes:
+      label: Related links
+      description: Related issues, pull requests, docs or discussions.
+
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+      description: What this task deliberately does not cover.
