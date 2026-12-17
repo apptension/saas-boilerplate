@@ -21,7 +21,6 @@ from .config import get_rate_limit, get_rate_limit_config
 from .constants import RateLimitCategory, RateLimitKey, UserTier
 from .utils import get_client_ip, get_user_id, get_tenant_id
 
-
 logger = logging.getLogger(__name__)
 
 

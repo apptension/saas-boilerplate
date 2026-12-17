@@ -21,7 +21,7 @@
     "@originjs/vite-plugin-commonjs": "^1.0.3",
     "@types/he": "^1.2.3",
     "@types/rollup-plugin-peer-deps-external": "^2.2.4",
-    "axios": "^0.28.0",
+    "axios": "^1.22.0",
     "rollup-plugin-peer-deps-external": "^2.2.4",
     "rollup-plugin-polyfill-node": "^0.12.0"
   }
