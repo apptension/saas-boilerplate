@@ -10,7 +10,6 @@ from django.utils import timezone
 from apps.backup.models import BackupConfig, BackupRecord
 from apps.backup.tasks import cleanup_old_backups
 
-
 pytestmark = pytest.mark.django_db
 
 

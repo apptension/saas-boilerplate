@@ -33,7 +33,7 @@ class PaymentIntentSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         request = self.context["request"]
 
-        (customer, _) = djstripe_models.Customer.get_or_create(request.tenant)
+        customer, _ = djstripe_models.Customer.get_or_create(request.tenant)
         amount = int(validated_data["product"]) * 100
         payment_intent_response = djstripe_models.PaymentIntent._api_create(
             amount=amount,
@@ -58,7 +58,7 @@ class SetupIntentSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         request = self.context["request"]
 
-        (customer, _) = djstripe_models.Customer.get_or_create(request.tenant)
+        customer, _ = djstripe_models.Customer.get_or_create(request.tenant)
         setup_intent_response = djstripe_models.SetupIntent._api_create(
             customer=customer.id, payment_method_types=["card"], usage="off_session"
         )

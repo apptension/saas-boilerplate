@@ -29,7 +29,6 @@ from .constants import (
     SystemRoleType,
 )
 
-
 TenantUserRoleType = graphene.Enum.from_enum(TenantUserRole)
 PermissionCategoryType = graphene.Enum.from_enum(PermissionCategory)
 RoleColorType = graphene.Enum.from_enum(RoleColor)

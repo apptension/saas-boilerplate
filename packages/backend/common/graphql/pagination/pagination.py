@@ -10,7 +10,6 @@ import math
 
 from graphql_relay import to_global_id
 
-
 PREFIX = "arrayconnection"
 PAGE_NUMBER_CAP = math.inf
 
