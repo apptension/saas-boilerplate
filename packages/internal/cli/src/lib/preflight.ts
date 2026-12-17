@@ -130,10 +130,10 @@ async function checkPnpm(): Promise<CheckResult> {
     };
   }
 
-  if (result.version && !compareVersions(result.version, '9.0')) {
+  if (result.version && !compareVersions(result.version, '10.0')) {
     return {
       passed: false,
-      message: `pnpm ${result.version} found, but 9+ is required`,
+      message: `pnpm ${result.version} found, but 10+ is required`,
       hint: 'Upgrade pnpm: npm install -g pnpm@latest',
       critical: true,
     };
