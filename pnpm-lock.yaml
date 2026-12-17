@@ -105,8 +105,8 @@ importers:
         specifier: ^4.0.11
         version: 4.0.11(graphql-ws@5.16.0(graphql@16.12.0))(graphql@16.12.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(rxjs@7.8.2)(subscriptions-transport-ws@0.11.0(graphql@16.12.0))
       '@apollo/rover':
-        specifier: ^0.19.1
-        version: 0.19.1
+        specifier: ^1.1.0
+        version: 1.1.0
       '@babel/preset-react':
         specifier: ^7.24.1
         version: 7.24.1(@babel/core@7.28.5)
@@ -1347,9 +1347,39 @@ packages:
       subscriptions-transport-ws:
         optional: true
 
-  '@apollo/rover@0.19.1':
-    resolution: {integrity: sha512-bWsV25qXTWabJuufuMBxB3Aw5+F89N+XyUTPmH16qgKlIHJGizTAyWzl8InRkDnEdxK9MRx7BZMQVAfXlr+hug==}
-    engines: {node: '>=14', npm: '>=6'}
+  '@apollo/rover-darwin-arm64@1.1.0':
+    resolution: {integrity: sha512-B+ZKr0qC2rdeF9ZKwzi9Dm6g/CvqBtUYAnS9n1yCQS+Z48NUNPmLb7MqBIadh7BmYoEM4ahBqrqAT/mTUA01Og==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@apollo/rover-darwin-x64@1.1.0':
+    resolution: {integrity: sha512-PEG9lCp/B+a1OfaClnz/1bzCB9ttV1yTF3svVcdYY8UX46sZJyTZebgBEkR87+BtU3V5PPp0/c2XC86+daNRTg==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@apollo/rover-linux-arm64@1.1.0':
+    resolution: {integrity: sha512-/DuL3lwpEEiPQ9l5AKlvq5Bph+ipSlFP7XIcoZ2Tok56XEhj1GTB6YbY0AR6RW6qMbnjf/cgOwTJ5x9GJ02FhQ==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@apollo/rover-linux-x64-musl@1.1.0':
+    resolution: {integrity: sha512-UY4Sv4Tgn3/CtVsUbqnzorMsr1tf2PrOzowad8b5HtzT8+EemBVVHYx3fO402nG8aYLUQvCWk7cxnp2W6/3iqQ==}
+    cpu: [x64]
+    os: [linux]
+
+  '@apollo/rover-linux-x64@1.1.0':
+    resolution: {integrity: sha512-UecrKUg42ah7zMIWWaPp7kSYDY5ylNAEn0HHhuRzo4tlKHQVEHAv//rJyNpvyAnl/smFr0rTesz4VtgdVk5n8A==}
+    cpu: [x64]
+    os: [linux]
+
+  '@apollo/rover-win32-x64@1.1.0':
+    resolution: {integrity: sha512-T6AyWQrOBbSOY3bDSDGzYWJHnU2FkUtH3NnMbjtJMD6PJQoelfMlvg973t2DAvnqt7VSWfaIg30Gk+LxgzRdmg==}
+    cpu: [x64]
+    os: [win32]
+
+  '@apollo/rover@1.1.0':
+    resolution: {integrity: sha512-47eZIJEfgB7Gn7s7c60pIoVH+AL0ywK09nFISw32Tp4gJH8GPYAxuWfISG67TysSGZlm2IOdF/dxQCD68hR3wg==}
+    engines: {node: '>=22.14.0'}
     hasBin: true
 
   '@apptension/saas-boilerplate-telemetry@1.0.3':
@@ -7790,12 +7820,6 @@ packages:
     peerDependencies:
       axios: '>=0.23.0 <2.0.0'
 
-  axios-proxy-builder@0.1.2:
-    resolution: {integrity: sha512-6uBVsBZzkB3tCC8iyx59mCjQckhB8+GQrI9Cop8eC7ybIsvs/KtnNgEBfRMSEa7GqK2VBGUzgjNYMdPIfotyPA==}
-
-  axios@0.26.1:
-    resolution: {integrity: sha512-fPwcX4EvnSHuInCMItEhAGnaSEXRBjtzh9fOtsE6E1G6p7vl7edEeZe11QHf18+6+9gR5PbKV/sGKNaD8YaMeA==}
-
   axios@0.27.2:
     resolution: {integrity: sha512-t+yRIyySRTp/wua5xEr+z1q60QmLq8ABsS5O9Me1AsE5dfKqgnCFzwiCZZ/cGNd1lq4/7akDWMxdhVlucjmnOQ==}
 
@@ -7956,11 +7980,6 @@ packages:
   binary-extensions@2.3.0:
     resolution: {integrity: sha512-Ceh+7ox5qe7LJuLHoY0feh3pHuUDHAcRUeyL2VYghZwfpkNIy/+8Ocg0a3UuSoYzavmylwuLWQOf3hl0jjMMIw==}
     engines: {node: '>=8'}
-
-  binary-install@1.1.0:
-    resolution: {integrity: sha512-rkwNGW+3aQVSZoD0/o3mfPN6Yxh3Id0R/xzTVBVVpGNlVz8EGwusksxRlbk/A5iKTZt9zkMn3qIqmAt3vpfbzg==}
-    engines: {node: '>=10'}
-    deprecated: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
 
   bl@0.8.2:
     resolution: {integrity: sha512-pfqikmByp+lifZCS0p6j6KreV6kNU6Apzpm2nKOk+94cZb/jvle55+JxWiByUQ0Wo/+XnDXEy5MxxKMb6r0VIw==}
@@ -8622,10 +8641,6 @@ packages:
   consola@3.4.2:
     resolution: {integrity: sha512-5IKcdX0nnYavi6G7TtOhwkYzyjfJlatbjMjuLSfE2kYT5pMDOilZ4OvMhi637CcDICTmz3wARPoyhqyX1Y+XvA==}
     engines: {node: ^14.18.0 || >=16.10.0}
-
-  console.table@0.10.0:
-    resolution: {integrity: sha512-dPyZofqggxuvSf7WXvNjuRfnsOk1YazkVP8FdxH4tcH2c37wc79/Yl6Bhr7Lsu00KMgy2ql/qCMuNu8xctZM8g==}
-    engines: {node: '> 0.10'}
 
   constant-case@3.0.4:
     resolution: {integrity: sha512-I2hSBi7Vvs7BEuJDr5dDHfzb/Ruj3FyvFyh7KLilAjNQw3Be+xgqUBA2W6scVEcL0hL1dwPRtIqEPVUCKkSsyQ==}
@@ -9299,10 +9314,6 @@ packages:
     resolution: {integrity: sha512-Mc7QhQ8s+cLrnUfU/Ji94vG/r8M26m8f++vyres4ZoojaRDpZ1eSIh/EpzLNwlWuvzSZ3UbDFspjFvTDXe6e/g==}
     engines: {node: '>=12.20'}
 
-  detect-libc@2.0.2:
-    resolution: {integrity: sha512-UX6sGumvvqSaXgdKGUsgZWqcUyIXZ/vZTrlRT/iobiKhGL0zL4d3osHj3uqllWJK+i+sixDS/3COVEOFbupFyw==}
-    engines: {node: '>=8'}
-
   detect-libc@2.1.2:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
@@ -9457,9 +9468,6 @@ packages:
 
   eastasianwidth@0.2.0:
     resolution: {integrity: sha512-I88TYZWc9XiYHRQ4/3c5rjjfgkjhLyW2luGIheGERbNQ6OY7yTybanSpDXZa8y7VUP9YmDcYa+eyq4ca7iLqWA==}
-
-  easy-table@1.1.0:
-    resolution: {integrity: sha512-oq33hWOSSnl2Hoh00tZWaIPi1ievrD9aFG82/IgjlycAnW9hHx5PkJiXpxPsgEE+H7BsbVQXFVFST8TEXS6/pA==}
 
   ecdsa-sig-formatter@1.0.11:
     resolution: {integrity: sha512-nagl3RYrbNv6kQkeJIpt6NJZy8twLB/2vtz6yN9Z4vRKHN4/QZJIEbqohALSgwKdnksuY3k5Addp5lg8sVoVcQ==}
@@ -16310,10 +16318,6 @@ packages:
   tunnel-agent@0.6.0:
     resolution: {integrity: sha512-McnNiV1l8RYeY8tBgEpuodCC1mLUdbSN+CYBL7kJsJNInOP8UjDDEwdk6Mw60vdLLrr5NHKZhMAOSrR2NZuQ+w==}
 
-  tunnel@0.0.6:
-    resolution: {integrity: sha512-1h/Lnq9yajKY2PEbBadPXj3VxsDDu844OnaAo52UVmIzIvwwtBPIuNvkjuzBlTWpfJyUbG3ez0KSBibQkj4ojg==}
-    engines: {node: '>=0.6.11 <=0.7.0 || >=0.7.3'}
-
   tweetnacl@0.14.5:
     resolution: {integrity: sha512-KXXFFdAbFXY4geFIwoyNK+f5Z1b7swfXABfL7HXCmoIWMKU3dmS26672A4EeQtDzLKy7SXmfBu51JolvEKwtGA==}
 
@@ -17332,14 +17336,32 @@ snapshots:
       react-dom: 19.2.3(react@19.2.3)
       subscriptions-transport-ws: 0.11.0(graphql@16.12.0)
 
-  '@apollo/rover@0.19.1':
-    dependencies:
-      axios-proxy-builder: 0.1.2
-      binary-install: 1.1.0
-      console.table: 0.10.0
-      detect-libc: 2.0.2
-    transitivePeerDependencies:
-      - debug
+  '@apollo/rover-darwin-arm64@1.1.0':
+    optional: true
+
+  '@apollo/rover-darwin-x64@1.1.0':
+    optional: true
+
+  '@apollo/rover-linux-arm64@1.1.0':
+    optional: true
+
+  '@apollo/rover-linux-x64-musl@1.1.0':
+    optional: true
+
+  '@apollo/rover-linux-x64@1.1.0':
+    optional: true
+
+  '@apollo/rover-win32-x64@1.1.0':
+    optional: true
+
+  '@apollo/rover@1.1.0':
+    optionalDependencies:
+      '@apollo/rover-darwin-arm64': 1.1.0
+      '@apollo/rover-darwin-x64': 1.1.0
+      '@apollo/rover-linux-arm64': 1.1.0
+      '@apollo/rover-linux-x64': 1.1.0
+      '@apollo/rover-linux-x64-musl': 1.1.0
+      '@apollo/rover-win32-x64': 1.1.0
 
   '@apptension/saas-boilerplate-telemetry@1.0.3': {}
 
@@ -26822,16 +26844,6 @@ snapshots:
       snake-case: 3.0.4
       tslib: 2.8.1
 
-  axios-proxy-builder@0.1.2:
-    dependencies:
-      tunnel: 0.0.6
-
-  axios@0.26.1:
-    dependencies:
-      follow-redirects: 1.15.11(debug@4.4.3)
-    transitivePeerDependencies:
-      - debug
-
   axios@0.27.2:
     dependencies:
       follow-redirects: 1.15.11(debug@4.4.3)
@@ -27094,14 +27106,6 @@ snapshots:
   big.js@5.2.2: {}
 
   binary-extensions@2.3.0: {}
-
-  binary-install@1.1.0:
-    dependencies:
-      axios: 0.26.1
-      rimraf: 3.0.2
-      tar: 6.2.1
-    transitivePeerDependencies:
-      - debug
 
   bl@0.8.2:
     dependencies:
@@ -27903,10 +27907,6 @@ snapshots:
   connect-history-api-fallback@2.0.0: {}
 
   consola@3.4.2: {}
-
-  console.table@0.10.0:
-    dependencies:
-      easy-table: 1.1.0
 
   constant-case@3.0.4:
     dependencies:
@@ -28801,8 +28801,6 @@ snapshots:
 
   detect-indent@7.0.1: {}
 
-  detect-libc@2.0.2: {}
-
   detect-libc@2.1.2: {}
 
   detect-newline@3.1.0: {}
@@ -28965,10 +28963,6 @@ snapshots:
       es5-ext: 0.10.62
 
   eastasianwidth@0.2.0: {}
-
-  easy-table@1.1.0:
-    optionalDependencies:
-      wcwidth: 1.0.1
 
   ecdsa-sig-formatter@1.0.11:
     dependencies:
@@ -37466,8 +37460,6 @@ snapshots:
   tunnel-agent@0.6.0:
     dependencies:
       safe-buffer: 5.2.1
-
-  tunnel@0.0.6: {}
 
   tweetnacl@0.14.5: {}
 
