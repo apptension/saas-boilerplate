@@ -358,21 +358,6 @@ This boilerplate includes plenty of ready to use features that you can adjust to
 
   <details open>
     <summary>
-      <a href="https://docs.demo.saas.apptoku.com/introduction/features/management-dashboard">Management Dashboard</a>
-    </summary><br/>
-    <ul>
-      <li>Complete financial management module (example module)</li>
-      <li>Projects, iterations, revenue & cost tracking</li>
-      <li>AI-powered CSV import with intelligent column mapping</li>
-      <li>Financial forecasting with backtesting and scenarios</li>
-      <li>Multi-currency support with FX rate management</li>
-      <li>Excel-like timesheet with copy/paste and fill handle</li>
-      <li>CFO Command Center with KPI dashboards</li>
-    </ul>
-  </details>
-
-  <details open>
-    <summary>
       <a href="https://docs.demo.saas.apptoku.com/introduction/features/rbac">RBAC Permissions</a>
     </summary><br/>
     <ul>

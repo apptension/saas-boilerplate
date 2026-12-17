@@ -395,7 +395,6 @@ module.exports = {
             'introduction/features/payments',
             'introduction/features/notifications',
             'introduction/features/activity-logs',
-            'introduction/features/management-dashboard',
           ],
         },
         {

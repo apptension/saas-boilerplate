@@ -453,7 +453,6 @@ When adding a new feature:
 
 When doing a docs sync, ensure these are documented if changed:
 
-- [ ] Management Dashboard (`webapp-management-dashboard`)
 - [ ] AI Agent / MCP integration (`ai_assistant`)
 - [ ] RBAC / Permissions system
 - [ ] Activity Logs / Audit trail
