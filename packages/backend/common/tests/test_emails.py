@@ -5,9 +5,20 @@ import pytest
 from django.conf import settings
 
 from django.core import mail
-from ..emails import send_email
+from ..emails import Email, send_email
 
 pytestmark = pytest.mark.django_db
+
+
+class TestEmail:
+    @patch('common.emails.send_email')
+    def test_send_without_serializer_passes_empty_data(self, send_email):
+        class EmailWithoutSerializer(Email):
+            name = 'EMAIL_WITHOUT_SERIALIZER'
+
+        EmailWithoutSerializer(to='test@example.org').send()
+
+        send_email.apply_async.assert_called_once_with(('test@example.org', 'EMAIL_WITHOUT_SERIALIZER', {}, 'en'))
 
 
 class TestSendEmail:
