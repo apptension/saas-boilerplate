@@ -10,7 +10,6 @@ from apps.backup.models import BackupConfig, BackupRecord
 from apps.backup.schema import DownloadBackupDecryptedMutation
 from apps.multitenancy.models import Tenant
 
-
 pytestmark = pytest.mark.django_db
 
 

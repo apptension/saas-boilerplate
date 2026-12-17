@@ -1,4 +1,3 @@
-/* eslint-disable */
 export default {
   displayName: 'infra-shared',
   preset: '../../../jest.preset.js',

@@ -9,7 +9,6 @@ from unittest.mock import Mock, patch, MagicMock
 from apps.backup.encryption import BackupEncryptionService, KEY_SIZE, NONCE_SIZE
 from common.secrets.service import SecretsService
 
-
 pytestmark = pytest.mark.django_db
 
 

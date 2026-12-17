@@ -6,3 +6,8 @@
 /.nx/cache
 
 /packages/backend/templates
+
+# Written by eslint --suppress-all and --prune-suppressions
+eslint-suppressions.json
+
+/packages/webapp-libs/webapp-api-client/src/graphql/__generated

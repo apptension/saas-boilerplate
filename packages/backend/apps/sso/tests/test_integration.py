@@ -13,7 +13,6 @@ from apps.multitenancy.constants import TenantUserRole
 
 from . import factories
 
-
 pytestmark = pytest.mark.django_db
 
 
