@@ -39,17 +39,14 @@ class ContentfulSync:
         skip = 0
         limit = 1000
 
-        instances = []
         while True:
             entries = self.client.entries({'skip': skip, 'limit': limit, 'include': 0})
             if not entries:
                 break
 
             skip += len(entries)
-            page_instances = [self.sync_entry(entry) for entry in entries]
-            instances += list(filter(lambda x: x is not None, page_instances))
-
-        self.session.add_all(instances)
+            for entry in entries:
+                self.sync_entry(entry)
 
     def sync_entry(self, entry: contentful.Entry):
         Model = self.get_db_model(entry.content_type)
