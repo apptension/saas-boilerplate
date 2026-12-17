@@ -76,6 +76,10 @@ def get_email_translations(lang: str) -> dict:
 def send_email(self, to: str | list[str], email_type: str, email_data: dict, lang: str = DEFAULT_EMAIL_LANGUAGE):
     logger.info(f"Starting send_email task: type={email_type}, to={to}, lang={lang}")
 
+    # Tasks queued by an older Email.send() may carry None, which the renderer cannot handle
+    if email_data is None:
+        email_data = {}
+
     # Fetch translations from database
     translations = get_email_translations(lang)
 
