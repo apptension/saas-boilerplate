@@ -52,8 +52,8 @@ and seamlessly transition from setup to innovation.
 - Install [Docker](https://docs.docker.com/get-docker)
 - Install [Node.js](https://nodejs.org/en/download/) version 22.19 or above (which can be checked by running `node -v`).
   Node.js 22.19+ is required (`engines` in the root `package.json`; `pnpm install` warns on older versions). You can use [nvm](https://github.com/nvm-sh/nvm) or [n](https://github.com/tj/n) for managing multiple Node versions installed on a single machine.
-- Install [pnpm](https://pnpm.io/installation) version 10 (which can be checked by running `pnpm --version`).
-  pnpm 10 is required (`packageManager` and `engines` in the root `package.json`). pnpm 10 switches to the exact pinned version by itself; pnpm 9 stops with an unsupported version error.
+- Install [pnpm](https://pnpm.io/installation) version 10 or above (which can be checked by running `pnpm --version`).
+  The repo runs the pnpm version pinned in `packageManager` in the root `package.json`, and `engines` there requires pnpm 10. pnpm 10 and above switch to the pinned version by themselves; pnpm 9 stops with an unsupported version error.
 - (Windows only) Install [WSL 2](https://learn.microsoft.com/en-us/windows/wsl/install)
 
 #### Optional
