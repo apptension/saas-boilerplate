@@ -474,7 +474,7 @@ Infrastructure:
 - [NX](https://github.com/nrwl/nx) 19.x
 - AWS infrastructure written in [AWS CDK](https://github.com/aws/aws-cdk) 2.x
 - [Docker](https://www.docker.com/) (Latest)
-- [pnpm](https://pnpm.io/) 9+ (package manager)
+- [pnpm](https://pnpm.io/) 10+ (package manager)
 - GitHub or Bitbucket
 
 3rd party services:
