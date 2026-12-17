@@ -1,0 +1,49 @@
+version: 2
+
+updates:
+  # pnpm workspace with a single root pnpm-lock.yaml. Dependabot names the pnpm ecosystem `npm`.
+  - package-ecosystem: npm
+    directory: /
+    # Paths are relative to `directory`.
+    exclude-paths:
+      - packages/infra/**
+    schedule:
+      interval: weekly
+    # Majors stay with a human.
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - javascript
+
+  - package-ecosystem: uv
+    directory: /packages/backend
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - python
+
+  - package-ecosystem: uv
+    directory: /packages/workers
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - python
