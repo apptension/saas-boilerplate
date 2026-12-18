@@ -1,10 +1,22 @@
 const assert = require('node:assert/strict');
-const { decideIntakeActions, buildDuplicateComment } = require('./issue-intake-verdict');
+const {
+  decideIntakeActions,
+  buildDuplicateComment,
+} = require('./issue-intake-verdict');
 
 const REPO_LABELS = [
-  'backend', 'frontend', 'infra', 'tooling', 'docs',
-  'bug', 'enhancement', 'question', 'duplicate',
-  'factory-stop', 'p1', 'wontfix',
+  'backend',
+  'frontend',
+  'infra',
+  'tooling',
+  'docs',
+  'bug',
+  'enhancement',
+  'question',
+  'duplicate',
+  'factory-stop',
+  'p1',
+  'wontfix',
 ];
 
 function ctx(overrides = {}) {
@@ -34,7 +46,11 @@ for (const raw of [
   'not json',
   '[]',
   'null',
-  JSON.stringify({ duplicate_of: null, area_labels: ['backend'], kind_label: null }),
+  JSON.stringify({
+    duplicate_of: null,
+    area_labels: ['backend'],
+    kind_label: null,
+  }),
   verdict({ extra: true }),
   verdict({ duplicate_of: '3' }),
   verdict({ duplicate_of: 3.5 }),
@@ -58,7 +74,10 @@ for (const issue of [
   { state: 'closed', locked: false, labels: [] },
   { state: 'open', locked: true, labels: [] },
 ]) {
-  const result = decideIntakeActions(verdict({ duplicate_of: 3 }), ctx({ issue }));
+  const result = decideIntakeActions(
+    verdict({ duplicate_of: 3 }),
+    ctx({ issue }),
+  );
   assert.equal(result.action, 'none');
   assert.equal(result.error, undefined);
 }
@@ -66,7 +85,7 @@ for (const issue of [
 // A valid duplicate closes the triggering issue and labels it `duplicate`
 const dup = decideIntakeActions(
   verdict({ duplicate_of: 3, duplicate_reason: 'Same Celery retry bug' }),
-  ctx()
+  ctx(),
 );
 assert.deepEqual(dup, {
   action: 'close-duplicate',
@@ -80,7 +99,7 @@ assert.deepEqual(dup, {
 // No `duplicate` label in the repo: still close, but never create the label
 const dupNoLabel = decideIntakeActions(
   verdict({ duplicate_of: 3 }),
-  ctx({ repoLabels: ['backend'] })
+  ctx({ repoLabels: ['backend'] }),
 );
 assert.equal(dupNoLabel.action, 'close-duplicate');
 assert.deepEqual(dupNoLabel.labels, []);
@@ -90,7 +109,11 @@ assert.deepEqual(dupNoLabel.labels, []);
 // a non-positive number
 for (const duplicate_of of [10, 99, 0, -3]) {
   const result = decideIntakeActions(verdict({ duplicate_of }), ctx());
-  assert.equal(result.action, 'label', `expected label for duplicate_of ${duplicate_of}`);
+  assert.equal(
+    result.action,
+    'label',
+    `expected label for duplicate_of ${duplicate_of}`,
+  );
   assert.deepEqual(result.labels, ['backend', 'bug']);
   assert.ok(result.warnings.some((w) => w.includes(`#${duplicate_of}`)));
 }
@@ -99,30 +122,34 @@ for (const duplicate_of of [10, 99, 0, -3]) {
 assert.deepEqual(
   decideIntakeActions(
     verdict({ area_labels: ['backend', 'infra'], kind_label: 'question' }),
-    ctx({ repoLabels: ['backend', 'question'] })
+    ctx({ repoLabels: ['backend', 'question'] }),
   ).labels,
-  ['backend', 'question']
+  ['backend', 'question'],
 );
 
 // An issue that already has an area label gets no second one, may get a kind
 // label, and keeps every label it has (nothing to remove in the result)
 const prelabelled = decideIntakeActions(
   verdict({ area_labels: ['frontend'], kind_label: 'bug' }),
-  ctx({ issue: { state: 'open', locked: false, labels: ['docs', 'p1'] } })
+  ctx({ issue: { state: 'open', locked: false, labels: ['docs', 'p1'] } }),
 );
-assert.deepEqual(prelabelled, { action: 'label', labels: ['bug'], warnings: [] });
+assert.deepEqual(prelabelled, {
+  action: 'label',
+  labels: ['bug'],
+  warnings: [],
+});
 
 // A label the issue already carries is not added again
 const alreadyKind = decideIntakeActions(
   verdict({ area_labels: ['backend'], kind_label: 'enhancement' }),
-  ctx({ issue: { state: 'open', locked: false, labels: ['enhancement'] } })
+  ctx({ issue: { state: 'open', locked: false, labels: ['enhancement'] } }),
 );
 assert.deepEqual(alreadyKind.labels, ['backend']);
 
 // Nothing left to add is `none` with a warning, not an error
 const nothingLeft = decideIntakeActions(
   verdict({ area_labels: ['backend'], kind_label: null }),
-  ctx({ issue: { state: 'open', locked: false, labels: ['tooling'] } })
+  ctx({ issue: { state: 'open', locked: false, labels: ['tooling'] } }),
 );
 assert.equal(nothingLeft.action, 'none');
 assert.equal(nothingLeft.error, undefined);
@@ -136,7 +163,7 @@ assert.ok(!/@[A-Za-z0-9-]/.test(comment));
 assert.ok(comment.includes('@​octocat'));
 const reason = comment.slice(
   'Closed automatically as a duplicate of #5: '.length,
-  comment.indexOf('. If this is wrong')
+  comment.indexOf('. If this is wrong'),
 );
 assert.ok(reason.length <= 300, `reason is ${reason.length} chars`);
 assert.ok(reason.startsWith('Line one line two'));
@@ -144,11 +171,11 @@ assert.ok(reason.startsWith('Line one line two'));
 // An empty reason or one ending in a full stop still reads as one sentence
 assert.equal(
   buildDuplicateComment(5, '   '),
-  'Closed automatically as a duplicate of #5. If this is wrong, reply here and a maintainer will reopen it.'
+  'Closed automatically as a duplicate of #5. If this is wrong, reply here and a maintainer will reopen it.',
 );
 assert.equal(
   buildDuplicateComment(5, 'Same work.'),
-  'Closed automatically as a duplicate of #5: Same work. If this is wrong, reply here and a maintainer will reopen it.'
+  'Closed automatically as a duplicate of #5: Same work. If this is wrong, reply here and a maintainer will reopen it.',
 );
 
 console.log('issue-intake-verdict.test.js: all assertions passed');
