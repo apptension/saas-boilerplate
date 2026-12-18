@@ -140,6 +140,24 @@ describe('PasskeysCard: Component', () => {
     });
   });
 
+  describe('delete button accessible name', () => {
+    it('should name the button after the passkey in the user view', async () => {
+      renderComponent(false, [createMockPasskey()]);
+
+      expect(await screen.findByRole('button', { name: 'Delete passkey MacBook Touch ID' })).toBeInTheDocument();
+    });
+
+    it('should tell apart passkeys with the same name by their owner in the admin view', async () => {
+      renderComponent(true, [
+        createMockPasskey({ id: 'passkey-1', name: 'My Passkey', userName: 'Alice', userEmail: 'alice@example.com' }),
+        createMockPasskey({ id: 'passkey-2', name: 'My Passkey', userName: 'Bob', userEmail: 'bob@example.com' }),
+      ]);
+
+      expect(await screen.findByRole('button', { name: 'Delete passkey My Passkey (Alice)' })).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: 'Delete passkey My Passkey (Bob)' })).toBeInTheDocument();
+    });
+  });
+
   describe('delete passkey', () => {
     it('should call delete and show toast on success', async () => {
       const deleteMock = composeMockedQueryResult(TenantSecurityDeleteTenantPasskeyDocument, {
