@@ -12,18 +12,24 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
-const { values: args } = parseArgs({
-  options: {
-    evidence: { type: 'string' },
-    email: { type: 'string' },
-    password: { type: 'string' },
-  },
-});
+const USAGE =
+  'usage: drive-auth.mjs --evidence <dir> [--email <email>] [--password <pw>]';
+let args;
+try {
+  ({ values: args } = parseArgs({
+    options: {
+      evidence: { type: 'string' },
+      email: { type: 'string' },
+      password: { type: 'string' },
+    },
+  }));
+} catch (error) {
+  console.error(`${error.message}\n${USAGE}`);
+  process.exit(2);
+}
 
 if (!args.evidence) {
-  console.error(
-    'usage: drive-auth.mjs --evidence <dir> [--email <email>] [--password <pw>]',
-  );
+  console.error(USAGE);
   process.exit(2);
 }
 
@@ -69,7 +75,7 @@ try {
 let browser;
 try {
   browser = await chromium.launch({
-    headless: !process.env.HEADED,
+    headless: process.env.HEADED !== '1',
     args: ['--use-mock-keychain', '--password-store=basic'],
   });
 } catch (error) {

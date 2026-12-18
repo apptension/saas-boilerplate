@@ -104,6 +104,7 @@ A tenant owner sees the tenant's Stripe subscription and can change it. Sub-feat
 - If the keys are set but `init_subscriptions` has not run, tenant creation fails. `initialize_tenant` gets no free price, and `create_schedule` raises `SubscriptionOrPriceNotDefined`, which the signal re-raises.
 - `djstripe_sync_models Product Price` pulls every product in the Stripe test account. Old or duplicate `monthly_plan` prices show up as extra cards.
 - Env changes reach the backend only when the container is recreated, because the backend reads `packages/backend/.env` through `env_file`. Vite reads `VITE_*` only at startup.
+- The recipe creates a Stripe customer and subscription schedule in the Stripe test account. Cleanup deletes only local rows, so cancel the schedule and delete the customer in the Stripe dashboard, or note them in `run.md`.
 - Prices are cents: 10 and 15 show as `$0.10` and `$0.15`.
 - Webhooks are served at `/api/finances/stripe/webhook/` (from `config/urls_api.py`, `apps/finances/urls.py` and the dj-stripe 2.8.1 default `DJSTRIPE_WEBHOOK_URL`). Forwarding them needs the Stripe CLI, which this skill does not provide.
 - Open point: without webhook forwarding, source does not prove that `customer.subscription` is synced after the schedule update, so `Free trial expiry date:` may not render.
