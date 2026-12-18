@@ -45,7 +45,7 @@ class Email(BaseEmail):
             self.data = {}
 
     def send(self, due_date=None):
-        send_data = None
+        send_data = {}
 
         serializer = self.get_serializer(data=self.data)
         if serializer:
@@ -75,6 +75,10 @@ def get_email_translations(lang: str) -> dict:
 @shared_task(bind=True)
 def send_email(self, to: str | list[str], email_type: str, email_data: dict, lang: str = DEFAULT_EMAIL_LANGUAGE):
     logger.info(f"Starting send_email task: type={email_type}, to={to}, lang={lang}")
+
+    # Tasks queued by an older Email.send() may carry None, which the renderer cannot handle
+    if email_data is None:
+        email_data = {}
 
     # Fetch translations from database
     translations = get_email_translations(lang)
