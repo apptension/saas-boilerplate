@@ -49,9 +49,9 @@ Compose v2.24 or later. Python runs inside the backend image only.
    `docker ps --filter publish=5001 --format '{{.Label "com.docker.compose.project"}}'`.
 
    Write what the run starts into `$EV/owned.json` as you go:
-   `{"services": [...], "dbVolume": <name or null>, "webappPid": <pid or null>, "testUsers": [...]}`.
-   A run on someone else's stack owns no services, volume or PIDs, only
-   its `testUsers`.
+   `{"project": <compose project or null>, "webappPid": <pid or null>, "testUsers": [...]}`.
+   A run on someone else's stack owns no project or PIDs, only its
+   `testUsers`.
 
 2. **Run environment.** Write `$EV/env.sh` now, before any
    `docker compose` command.
@@ -62,14 +62,21 @@ Compose v2.24 or later. Python runs inside the backend image only.
    printf 'export RUN_ID=%s EV=%s COMPOSE_PROJECT_NAME=%s\n' "$RUN_ID" "$EV" "<project from step 1>" > "$EV/env.sh"
    ```
 
-   When this run starts the stack, add a run override to every Compose
-   call:
+   When this run starts the stack, give it a compose project of its own
+   and a run override on every Compose call:
 
    ```bash
-   printf 'export RUN_ID=%s EV=%s COMPOSE_FILE=docker-compose.yml:docker-compose.local.yml:%s/compose.verify.yml\n' "$RUN_ID" "$EV" "$EV" > "$EV/env.sh"
+   PROJECT=verify-$(echo "$RUN_ID" | tr 'A-Z' 'a-z')
+   printf 'export RUN_ID=%s EV=%s COMPOSE_PROJECT_NAME=%s COMPOSE_FILE=docker-compose.yml:docker-compose.local.yml:%s/compose.verify.yml\n' "$RUN_ID" "$EV" "$PROJECT" "$EV" > "$EV/env.sh"
    ```
 
-   and write `$EV/compose.verify.yml`:
+   The project defaults to the checkout's directory name, which is the
+   project of the developer's own stack in that checkout; the run's own
+   name keeps its containers, network, volumes and images apart from it.
+   Compose project names are lowercase. `project` in `owned.json` is
+   `$PROJECT`.
+
+   Then write `$EV/compose.verify.yml`:
 
    ```yaml
    services:
@@ -88,8 +95,7 @@ Compose v2.24 or later. Python runs inside the backend image only.
    - **Own database.** The shared volume `${PROJECT_NAME}-web-backend-db-data`
      holds whatever migrations other branches applied, and `migrate` stops
      with `InconsistentMigrationHistory` when they diverge. The run's own
-     volume starts empty; the backend migrates it on start. `dbVolume` in
-     `owned.json` is `verify-<RUN_ID>-db-data`.
+     volume starts empty; the backend migrates it on start.
    - **Email.** `packages/backend/.env.shared` sends email to mailcatcher on
      port 1025, but `EMAIL_USE_TLS` defaults to `True`
      (`packages/backend/config/settings.py`) and mailcatcher has no
@@ -110,10 +116,6 @@ Compose v2.24 or later. Python runs inside the backend image only.
 
    A missing `compose.verify.yml` makes every `docker compose` call fail,
    which is safer than one that silently uses the shared database.
-   Compose recreates a service when its own config changes, not when a
-   top-level volume name does, so a db container that already exists needs
-   `docker compose up -d --force-recreate --no-deps db` to pick up the
-   run's volume.
 
 3. **Dependencies.** `pnpm install` when `node_modules` is missing. Once
    per machine, `pnpm exec playwright install chromium`.
@@ -129,19 +131,20 @@ Compose v2.24 or later. Python runs inside the backend image only.
    email.
 
 6. **Images.** `pnpm nx run-many --target=compose-build-image --projects=backend,workers`.
-   The first build takes several minutes.
+   The images take the run's project name (`<project>-backend`,
+   `<project>-workers`). The first build on a machine takes several
+   minutes; later runs reuse Docker's layer cache.
 
 7. **Backend services.**
 
    ```bash
-   docker compose ps --services --status running > "$EV/services-before.txt"
    docker compose up -d backend workers celery_default
-   docker compose ps --services --status running > "$EV/services-after.txt"
+   docker compose ps --services --status running > "$EV/services.txt"
    ```
 
-   The services in `services-after.txt` and not in `services-before.txt`
-   go into `owned.json`. `backend` pulls in db, redis, stripemock,
-   localstack, mailcatcher, flower and workers through `depends_on`.
+   `backend` pulls in db, redis, stripemock, localstack, mailcatcher,
+   flower and workers through `depends_on`; every one of them belongs to
+   the run's project.
    Wait until `curl -s -o /dev/null -w '%{http_code}' localhost:5001/lbcheck`
    prints `200`; poll every 5 s for up to 5 minutes. The backend runs
    `migrate` before it serves (`packages/backend/scripts/runtime/run_local.sh`);
@@ -267,20 +270,21 @@ Run it once the run ends, failed runs included. Start the shell call with
 
    `nc -z localhost 3000` fails afterwards.
 
-4. Remove what the run started:
+4. When `project` in `owned.json` is set, remove the run's project and
+   its two images; otherwise skip this step:
 
-   | The run started                               | Do                                                                                       |
-   | --------------------------------------------- | ---------------------------------------------------------------------------------------- |
-   | The whole stack (`services-before.txt` empty) | `docker compose down -v --remove-orphans`                                                |
-   | Some services of a stack that was already up  | `docker compose rm -s -f -v <owned services>`, then `docker volume rm <dbVolume>` if set |
-   | Nothing                                       | Nothing                                                                                  |
+   ```bash
+   docker compose down -v --remove-orphans
+   docker image rm "$COMPOSE_PROJECT_NAME-backend" "$COMPOSE_PROJECT_NAME-workers"
+   ```
 
-   `down -v` removes the project's containers, network and volumes,
-   including the run's own DB volume. Compose never removes an external
+   `env.sh` sets `COMPOSE_PROJECT_NAME` to the run's own project, so
+   `down -v` removes only that project's containers, network and volumes,
+   including the run's DB volume. Compose never removes an external
    volume, so the shared `${PROJECT_NAME}-web-backend-db-data` stays, and
    every checkout of this repository keeps its data. Stopped containers
    are not enough: several services have `restart: always` and come back
-   when Docker restarts.
+   when Docker restarts. Removing the image tags keeps the build cache.
 
 5. List every file named in `run.md` and check each still exists.
 
