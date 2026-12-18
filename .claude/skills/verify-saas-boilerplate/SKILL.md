@@ -1,0 +1,394 @@
+---
+name: verify-saas-boilerplate
+description: Launch and drive the SaaS Boilerplate app (Django + Celery backend, React webapp, Docker Compose) like a user, and keep evidence. Use to confirm a UI or API change in the running app, at the webapp on localhost:3000, GraphQL on localhost:5001/api/graphql/ or the admin on localhost:5001/admin/.
+---
+
+# Verify SaaS Boilerplate
+
+Start the local stack, check it, drive one feature as a user, keep the
+evidence and clean up. Every command runs from the repository root. The
+feature recipes are in [features/README.md](features/README.md).
+
+A run has an id, a UTC timestamp with a random suffix, and an evidence
+directory. `mkdir` fails on an existing directory, so two runs never share
+one:
+
+```bash
+RUN_ID=$(date -u +%Y%m%dT%H%M%SZ)-$(od -An -N3 -tx1 /dev/urandom | tr -d ' \n')
+EV=.verification-evidence/$RUN_ID
+mkdir -p .verification-evidence && mkdir "$EV"
+```
+
+`.verification-evidence/` is gitignored. Every file a run produces goes in
+`$EV`, and `$EV/owned.json` records what the run started, so Cleanup stops
+that and nothing else.
+
+Each agent shell call starts with fresh variables. Launch step 2 writes
+`$EV/env.sh`; start every later shell call of the run with
+`. .verification-evidence/<RUN_ID>/env.sh`, so every `docker compose`
+command targets the run's stack.
+
+## Launch
+
+Runtimes: Node `>=22.19`, pnpm `10.26.2` (`package.json`), Docker with
+Compose v2.24.4 or later (the run override uses `!reset` and `!override`).
+Python runs inside the backend image only.
+
+1. **Ownership.** The stack uses fixed host ports, so one stack runs per
+   machine. Check which of the three ports the user path needs answer:
+
+   ```bash
+   for p in 5001 3000 1080; do nc -z localhost $p 2> /dev/null && echo "$p held" || echo "$p free"; done
+   ```
+
+   | Ports                         | Do                                                               |
+   | ----------------------------- | ---------------------------------------------------------------- |
+   | All free                      | Start the stack, steps 2 to 8                                    |
+   | 5001 and 1080 held, 3000 free | Use that backend: steps 2 and 3, then start the webapp in step 8 |
+   | 5001, 3000 and 1080 held      | Use that stack: steps 2 and 3, start nothing else                |
+   | Any other mix                 | Stop and report which process holds which port                   |
+
+   A held port is reused only when it serves this checkout's code;
+   otherwise the run would verify another branch. Check where the
+   backend on 5001 and Vite on 3000 run from:
+
+   ```bash
+   TOP=$(realpath "$(git rev-parse --show-toplevel)")
+   BACKEND_DIR=$(docker ps --filter publish=5001 --format '{{.Label "com.docker.compose.project.working_dir"}}' | head -1)
+   VITE_PID=$(lsof -nP -iTCP:3000 -sTCP:LISTEN -t | head -1)
+   VITE_DIR=$([ -n "$VITE_PID" ] && lsof -a -p "$VITE_PID" -d cwd -Fn | sed -n 's/^n//p')
+   for pair in "5001:$BACKEND_DIR" "3000:$VITE_DIR"; do
+     port=${pair%%:*} d=${pair#*:}
+     nc -z localhost "$port" 2> /dev/null || continue
+     if [ -z "$d" ]; then echo "unknown owner: $port"; continue; fi
+     owner_top=$(git -C "$d" rev-parse --show-toplevel 2> /dev/null)
+     if [ -n "$owner_top" ] && [ "$(realpath "$owner_top")" = "$TOP" ]; then echo "this checkout: $d"; else echo "other checkout: $d"; fi
+   done
+   BACKEND_PROJECT=$(docker ps --filter publish=5001 --format '{{.Label "com.docker.compose.project"}}' | head -1)
+   MAIL_PROJECT=$(docker ps --filter publish=1080 --format '{{.Label "com.docker.compose.project"}}' | head -1)
+   if nc -z localhost 1080 2> /dev/null && [ "$MAIL_PROJECT" != "$BACKEND_PROJECT" ]; then
+     echo "other mailcatcher: ${MAIL_PROJECT:-unknown}"
+   fi
+   ```
+
+   Any `other checkout`, `unknown owner` or `other mailcatcher` line stops
+   the run: report which process holds the port. Mailcatcher on 1080 must
+   belong to the same compose project as the backend, or Doctor and
+   Cleanup would act on someone else's mail. A held 5001 without a compose label is
+   not a stack from this repository. `realpath` matters on macOS, where `/tmp` is `/private/tmp`.
+   The backend's compose project, for step 2, is
+   `docker ps --filter publish=5001 --format '{{.Label "com.docker.compose.project"}}'`.
+
+   Write what the run starts into `$EV/owned.json` as you go:
+   `{"project": <compose project or null>, "webappPid": <pid or null>, "testUsers": [...]}`.
+   A run on someone else's stack owns no project or PIDs, only its
+   `testUsers`.
+
+2. **Run environment.** Write `$EV/env.sh` now, before any
+   `docker compose` command.
+
+   On someone else's stack, point Compose at that stack's project:
+
+   ```bash
+   printf 'export RUN_ID=%s EV=%s COMPOSE_PROJECT_NAME=%s\n' "$RUN_ID" "$EV" "<project from step 1>" > "$EV/env.sh"
+   ```
+
+   When this run starts the stack, give it a compose project of its own
+   and a run override on every Compose call:
+
+   ```bash
+   PROJECT=verify-$(echo "$RUN_ID" | tr 'A-Z' 'a-z')
+   printf 'export RUN_ID=%s EV=%s COMPOSE_PROJECT_NAME=%s COMPOSE_FILE=docker-compose.yml:docker-compose.local.yml:%s/compose.verify.yml\n' "$RUN_ID" "$EV" "$PROJECT" "$EV" > "$EV/env.sh"
+   ```
+
+   The project defaults to the checkout's directory name, which is the
+   project of the developer's own stack in that checkout; the run's own
+   name keeps its containers, network, volumes and images apart from it.
+   Compose project names are lowercase. `project` in `owned.json` is
+   `$PROJECT`.
+
+   Then write `$EV/compose.verify.yml`:
+
+   ```yaml
+   services:
+     backend:
+       environment:
+         EMAIL_USE_TLS: 'false'
+     celery_default:
+       environment:
+         EMAIL_USE_TLS: 'false'
+   volumes:
+     web_backend_db_data:
+       name: verify-<RUN_ID>-db-data
+       external: false
+   ```
+
+   - **Own database.** The shared volume `${PROJECT_NAME}-web-backend-db-data`
+     holds whatever migrations other branches applied, and `migrate` stops
+     with `InconsistentMigrationHistory` when they diverge. The run's own
+     volume starts empty; the backend migrates it on start.
+   - **Email.** `packages/backend/.env.shared` sends email to mailcatcher on
+     port 1025, but `EMAIL_USE_TLS` defaults to `True`
+     (`packages/backend/config/settings.py`) and mailcatcher has no
+     STARTTLS, so Celery's `send_email` fails with `SMTPNotSupportedError`.
+   - **Held ports.** The local compose file also publishes 5432 (db), 6379
+     (redis), 12111 and 12112 (stripemock), 4566 (localstack), 5555
+     (flower), 3005 (workers) and 1025 (mailcatcher SMTP). Another
+     project's containers often hold some of them:
+
+     ```bash
+     for p in 5432 6379 12111 12112 4566 5555 3005 1025; do nc -z localhost $p 2> /dev/null && echo "$p held"; done
+     ```
+
+     Give each service with a held port a `ports: !reset []` entry under
+     `services:`; the services still reach each other on the compose
+     network. For mailcatcher, keep the UI port with
+     `ports: !override ['1080:1080']`.
+     Resetting 4566 keeps LocalStack reachable from the containers, but
+     the browser loads S3 files from `localhost:4566`
+     (`AWS_S3_CUSTOM_DOMAIN` in `docker-compose.local.yml`), so uploaded
+     files such as avatars and documents do not load in the browser. Auth
+     is unaffected.
+
+   A missing `compose.verify.yml` makes every `docker compose` call fail,
+   which is safer than one that silently uses the shared database.
+
+3. **Dependencies.** `pnpm install --frozen-lockfile` at the repository
+   root, every run: it is quick when nothing changed, and it installs
+   `playwright` in a checkout that predates it. Once per machine,
+   `pnpm exec playwright install chromium`.
+
+4. **Env file and shared DB volume.** `pnpm nx run core:setup` creates the
+   root `.env` from `.env.shared` and the external volume
+   `${PROJECT_NAME}-web-backend-db-data`. `packages/backend/.env` comes
+   from `backend:setup`, which step 6 runs.
+
+5. **Email templates.** `pnpm nx run webapp-emails:build`. The backend
+   mounts `packages/webapp-libs/webapp-emails/build/email-renderer/` and
+   renders every email with it, so a missing build means no activation
+   email.
+
+6. **Images.** `pnpm nx run-many --target=compose-build-image --projects=backend,workers --skip-nx-cache`.
+   The images take the run's project name (`<project>-backend`,
+   `<project>-workers`). Nx caches this target without the project name
+   in its inputs (`nx.json`), so `--skip-nx-cache` makes it build the
+   run's images. The first build on a machine takes several minutes;
+   later runs reuse Docker's layer cache.
+
+7. **Backend services.**
+
+   ```bash
+   docker compose up -d backend workers celery_default
+   docker compose ps --services --status running > "$EV/services.txt"
+   ```
+
+   `backend` pulls in db, redis, stripemock, localstack, mailcatcher,
+   flower and workers through `depends_on`; every one of them belongs to
+   the run's project.
+   Wait until `curl -s -o /dev/null -w '%{http_code}' localhost:5001/lbcheck`
+   prints `200`; poll every 5 s for up to 5 minutes. The backend runs
+   `migrate` before it serves (`packages/backend/scripts/runtime/run_local.sh`);
+   while it is down, `docker compose logs --tail 40 backend` shows why.
+
+8. **Webapp.** Start Vite in the background with its log in the evidence
+   directory. `BROWSER=none` keeps Vite from opening a browser window
+   (`packages/webapp/vite.config.mts` sets `open: true`):
+
+   ```bash
+   BROWSER=none nohup pnpm nx run webapp:start > "$EV/webapp.log" 2>&1 &
+   echo $! > "$EV/webapp.pid"
+   ```
+
+   Wait until `curl -fsS -o /dev/null localhost:3000` succeeds (up to 2
+   minutes). The PID goes into `owned.json` as `webappPid`.
+
+`pnpm saas up` is the human's launch command. It runs the webapp in the
+foreground and its Ctrl-C handler runs `docker compose down`
+(`packages/internal/cli/src/commands/up.ts`), so an agent launches with
+the steps above.
+
+Launch is done when Doctor passes.
+
+## Doctor
+
+Read-only. Run it before driving and again after any surprise.
+
+| Check            | Command                                                                                                                                 | Healthy                                                                                                                   |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Backend process  | `curl -s -o /dev/null -w '%{http_code}' 'localhost:5001/lbcheck?liveness=1'`                                                            | `200`                                                                                                                     |
+| Backend ready    | `curl -s -o /dev/null -w '%{http_code}' localhost:5001/lbcheck`                                                                         | `200`. `503` with liveness `200` means the DB is down or migrations are pending (`packages/backend/common/middleware.py`) |
+| GraphQL          | `curl -s localhost:5001/api/graphql/ -H 'Content-Type: application/json' -d '{"query":"{ __typename }"}'`                               | `{"data":{"__typename":"Query"}}`                                                                                         |
+| Webapp and proxy | `curl -s -o /dev/null -w '%{http_code}' localhost:3000/en/auth/login` and the GraphQL query above against `localhost:3000/api/graphql/` | `200`, and the same JSON                                                                                                  |
+| Mailcatcher      | `curl -s localhost:1080/messages`                                                                                                       | A JSON array                                                                                                              |
+| Email worker     | `docker compose ps --services --status running`                                                                                         | Lists `celery_default`. Email goes out through the Celery `send_email` task                                               |
+
+Save the output in `$EV/doctor.txt`.
+
+## Drive
+
+Pick the feature file from [features/README.md](features/README.md) that
+matches the change, and follow its recipe. The tools:
+
+- **Browser**: Playwright (the `playwright` package, Chromium). Routes take
+  the locale prefix, `/en/...` (`packages/webapp/src/app/config/routes.ts`,
+  `packages/webapp-libs/webapp-core/src/config/routes.ts`). Select by role
+  and label, using the `defaultMessage` strings in the component source.
+  For a recipe without a helper, write a short ES-module script under
+  `$EV/` and run it with `node`; start from `scripts/drive-auth.mjs` and
+  load the logged-in session with
+  `browser.newContext({ storageState: '<EV>/auth/storage-state.json' })`.
+- **API**: GraphQL at `localhost:5001/api/graphql/` or through the Vite
+  proxy at `localhost:3000/api/graphql/`. Auth is the `token` cookie
+  (`packages/backend/config/settings.py`). Log in with curl and a cookie jar:
+
+  ```bash
+  curl -s -c "$EV/cookies.txt" localhost:5001/api/graphql/ -H 'Content-Type: application/json' \
+    -d '{"query":"mutation($input: ObtainTokenMutationInput!){ tokenAuth(input:$input){ access otpAuthToken } }","variables":{"input":{"email":"<email>","password":"<password>"}}}'
+  curl -s -b "$EV/cookies.txt" localhost:5001/api/graphql/ -H 'Content-Type: application/json' -d '{"query":"{ currentUser { id email } }"}'
+  ```
+
+- **Email**: mailcatcher's JSON API, `GET localhost:1080/messages`,
+  `GET /messages/<id>.html` or `.plain`, `DELETE /messages/<id>`.
+- **Database**: `docker compose exec -T backend python manage.py shell -c '<python>'`.
+  The container runs `python manage.py` directly.
+- **Test user**: run `scripts/drive-auth.mjs` (see Helpers) first. It
+  signs up a fresh confirmed user and leaves a logged-in storage state for
+  every other recipe. Add an account to `testUsers` in `owned.json` only
+  when its `result.json` has `"created": true`, from every attempt;
+  Cleanup deletes by email, so an existing account passed with `--email`
+  must never land there.
+
+## Evidence
+
+Everything goes under `$EV`:
+
+- a screenshot after each user step;
+- every email the path sends, as HTML or plain text;
+- every GraphQL response the recipe checks, as JSON;
+- the result of each database check;
+- `run.md`: the feature, each attempt and step, what was seen, pass or
+  fail, each Cleanup command with its output, and the list of evidence
+  files.
+
+Cleanup never touches `.verification-evidence/`.
+
+## Cleanup
+
+Run it once the run ends, failed runs included. Start the shell call with
+`. .verification-evidence/<RUN_ID>/env.sh`.
+
+1. Delete the run's test users and their default tenants by exact email,
+   and nothing else. GraphQL ids are hashids, so match on the email, without case (Django lowercases the domain on save):
+
+   ```bash
+   docker compose exec -T backend python manage.py shell -c "
+   from django.contrib.auth import get_user_model
+   from django.db.models import Q
+   from apps.multitenancy.models import Tenant
+   emails = ['<email>']
+   users = Q(pk__in=[])
+   for e in emails: users |= Q(email__iexact=e)
+   owned = get_user_model().objects.filter(users)
+   print(Tenant.objects.filter(creator__in=owned, type='default').delete())
+   print(owned.delete())"
+   ```
+
+2. Delete every email addressed to a test user:
+
+   ```bash
+   node --input-type=module -e "
+   import { readFileSync } from 'node:fs';
+   const { testUsers } = JSON.parse(readFileSync('$EV/owned.json', 'utf8'));
+   const users = testUsers.map((u) => u.toLowerCase());
+   const messages = await (await fetch('http://localhost:1080/messages')).json();
+   for (const m of messages.filter((m) => m.recipients.some((r) => users.includes(r.replace(/[<>\s]/g, '').toLowerCase())))) {
+     console.log('DELETE', m.id, (await fetch('http://localhost:1080/messages/' + m.id, { method: 'DELETE' })).status);
+   }"
+   ```
+
+3. Stop the webapp if this run started it. The pnpm wrapper outlives a
+   plain `kill` while Nx and the GraphQL codegen watcher run under it, so
+   take the whole process tree under `webappPid` first, then kill it:
+
+   ```bash
+   pids() { echo "$1"; for c in $(pgrep -P "$1"); do pids "$c"; done; }
+   kill $(pids <webappPid>)
+   ```
+
+   `nc -z localhost 3000` fails afterwards.
+
+4. When `project` in `owned.json` is set, remove the run's project and
+   its two images; otherwise skip this step:
+
+   ```bash
+   docker compose down -v --remove-orphans
+   docker image rm "$COMPOSE_PROJECT_NAME-backend" "$COMPOSE_PROJECT_NAME-workers"
+   ```
+
+   `env.sh` sets `COMPOSE_PROJECT_NAME` to the run's own project, so
+   `down -v` removes only that project's containers, network and volumes,
+   including the run's DB volume. Compose never removes an external
+   volume, so the shared `${PROJECT_NAME}-web-backend-db-data` stays, and
+   every checkout of this repository keeps its data. Stopped containers
+   are not enough: several services have `restart: always` and come back
+   when Docker restarts. Removing the image tags keeps the build cache.
+
+5. List every file named in `run.md` and check each still exists.
+
+Cleanup is done when every owned process, container and volume is gone,
+the test users and their emails are gone, and every evidence file is
+still on disk.
+
+## Helpers
+
+`scripts/drive-auth.mjs` (executable) drives the auth recipe end to end:
+
+```bash
+node .claude/skills/verify-saas-boilerplate/scripts/drive-auth.mjs --evidence "$EV"
+```
+
+It signs up `verify-<timestamp>-<random>@example.com` with the password
+`Verify-<timestamp>-<random>!`, waits up to 90 s for the activation email in
+mailcatcher, opens its link in a fresh browser context, logs in, and asks
+GraphQL for `currentUser`, which must have a `default` tenant. It writes screenshots, `activation-email.html`,
+`current-user.json`, `storage-state.json`, `mailcatcher-message-ids.json`
+and `result.json` (with the email; `created`, true when the server
+accepted this run's sign-up; and the password, only when `created`) to
+`$EV/auth/`, and prints
+one `PASS` or `FAIL` line per step. Flags: `--email` (its domain is lowercased first, as Django stores it; login matches the stored email exactly), `--password`.
+Environment: `BASE_URL` (default `http://localhost:3000`),
+`MAILCATCHER_URL` (default `http://localhost:1080`), `HEADED=1` to watch.
+Exit 0 means every step passed, 1 a step failed, 2 bad usage or missing
+setup. The helper always writes `$EV/auth/`; before another attempt in the
+same run, move it to `$EV/auth-attempt<n>`.
+
+## Reset
+
+For a wedged app: Doctor passes but the user path fails.
+
+1. Read `docker compose logs --tail 200 backend celery_default` and the
+   webapp log in `$EV/webapp.log`.
+2. When this run owns them, restart: `docker compose restart backend celery_default`.
+   A backend restart reruns `migrate` (`run_local.sh`). For the webapp,
+   stop it as Cleanup step 3 does and repeat Launch step 8.
+3. When another stack owns them, report what you saw and stop. For
+   `lbcheck` `503` with pending migrations on a foreign stack, run
+   `docker compose exec backend python manage.py migrate` only with the
+   owner's go-ahead.
+
+## Limitations
+
+- One stack per machine: ports 5001, 3000 and 1080 are fixed, and the
+  Vite proxy target is hardcoded to `localhost:5001`.
+- A run on someone else's stack uses that stack's database, usually the
+  shared volume with other branches' migrations and data. Test users are
+  unique per run for that reason.
+- A fresh local stack sends no email until `EMAIL_USE_TLS` is false for
+  mailcatcher; the run override sets it for the run only.
+- Stripe flows need test keys. `run_local.sh` skips Stripe setup while
+  `STRIPE_LIVE_SECRET_KEY` and `STRIPE_TEST_SECRET_KEY` hold `<CHANGE_ME>`.
+- `pnpm saas up` prints the GraphQL URL as `localhost:5001/graphql`
+  (`up.ts`); the real path is `/api/graphql/`.
+- `docker compose` needs the Compose CLI plugin under `~/.docker/cli-plugins/`.
+  With an empty `HOME` the command reports `unknown command`; link Docker
+  Desktop's plugin there, or call the standalone `docker-compose`.

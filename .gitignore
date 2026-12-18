@@ -59,3 +59,6 @@ Thumbs.db
 docs/superpowers/specs/
 docs/superpowers/plans/
 .superpowers/
+
+# Verification skill evidence (.claude/skills/verify-saas-boilerplate)
+.verification-evidence/
