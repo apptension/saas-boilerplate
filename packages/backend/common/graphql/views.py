@@ -14,7 +14,6 @@ from sentry_sdk import start_transaction, capture_exception
 
 from common.acl import policies
 
-
 logger = logging.getLogger(__name__)
 
 

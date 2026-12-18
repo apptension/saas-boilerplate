@@ -22,7 +22,6 @@ from django.conf import settings
 
 from .constants import RateLimitCategory, RateLimitKey, UserTier
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -237,9 +236,11 @@ def _merge_rate_limit_config(default: RateLimitConfig, override: Optional[dict])
         rate=override.get("rate", default.rate),
         key=RateLimitKey(override.get("key", default.key)),
         block=override.get("block", default.block),
-        tier_rates={UserTier(k): v for k, v in override.get("tier_rates", default.tier_rates).items()}
-        if override.get("tier_rates")
-        else default.tier_rates,
+        tier_rates=(
+            {UserTier(k): v for k, v in override.get("tier_rates", default.tier_rates).items()}
+            if override.get("tier_rates")
+            else default.tier_rates
+        ),
         description=override.get("description", default.description),
     )
 
