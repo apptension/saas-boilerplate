@@ -15,7 +15,7 @@ FROM node:22-alpine AS builder
 WORKDIR /app
 
 # Install pnpm and jq for JSON manipulation
-RUN npm install -g pnpm@9 && apk add --no-cache jq
+RUN npm install -g pnpm@10 && apk add --no-cache jq
 
 # Copy root workspace files
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml nx.json ./
