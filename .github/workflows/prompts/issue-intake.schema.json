@@ -1,0 +1,25 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["duplicate_of", "duplicate_reason", "area_labels", "kind_label"],
+  "properties": {
+    "duplicate_of": {
+      "type": ["integer", "null"],
+      "description": "Number of the open issue this one clearly duplicates, or null"
+    },
+    "duplicate_reason": {
+      "type": "string",
+      "description": "One line, at most 300 characters, saying why it is the same work. Empty when duplicate_of is null"
+    },
+    "area_labels": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "items": { "type": "string", "enum": ["backend", "frontend", "infra", "tooling", "docs"] }
+    },
+    "kind_label": {
+      "type": ["string", "null"],
+      "enum": ["bug", "enhancement", "question", null]
+    }
+  }
+}
