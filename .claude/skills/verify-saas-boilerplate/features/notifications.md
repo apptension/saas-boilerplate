@@ -56,8 +56,11 @@
    from apps.demo.models import CrudDemoItem
    owner = User.objects.get(email="<email>")
    tenant = Tenant.objects.filter(creator=owner, type="default").first()
-   issuer = User.objects.filter(email="verify-<run-id>-issuer@example.com").first() or User.objects.create_user("verify-<run-id>-issuer@example.com", "Unused-pass-123")
+   issuer = User.objects.filter(email="verify-<run-id>-issuer@example.com").first()
+   issuer_created = issuer is None
+   issuer = issuer or User.objects.create_user("verify-<run-id>-issuer@example.com", "Unused-pass-123")
    item = CrudDemoItem.objects.create(tenant=tenant, name="verify-<run-id> item", created_by=issuer)
+   print("issuer-created:", issuer_created)
    print(item.id)
    ```
    Save stdout to `shell-trigger.txt`.
@@ -82,7 +85,7 @@
 - One `Notification` row: `type="CRUD_ITEM_CREATED"`, `data={"id": <CrudDemoItemType global id>, "name": "verify-<run-id> item"}`, issuer is the helper user, `read_at` set at the end.
 - A `notificationCreated` frame arrives on the `/api/graphql/` WebSocket and the badge reaches `1` without a reload.
 - Badge and `data-unread` track `unreadNotificationsCount` / `hasUnreadNotifications` after each toggle.
-- Side effects: a helper user `verify-<run-id>-issuer@example.com` (with its own default tenant, if a signal creates one) and a CRUD item in the test user's tenant. Nothing is mailed for this trigger. Add the helper's email to `testUsers` in `owned.json` so Cleanup deletes it.
+- Side effects: a helper user `verify-<run-id>-issuer@example.com` (with its own default tenant, if a signal creates one) and a CRUD item in the test user's tenant. Nothing is mailed for this trigger. Add the helper's email to `testUsers` in `owned.json` only when the shell printed `issuer-created: True`; an issuer that already existed is not this run's to delete.
 
 ## Gotchas and evidence
 

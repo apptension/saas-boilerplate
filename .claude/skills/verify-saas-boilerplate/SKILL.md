@@ -9,12 +9,14 @@ Start the local stack, check it, drive one feature as a user, keep the
 evidence and clean up. Every command runs from the repository root. The
 feature recipes are in [features/README.md](features/README.md).
 
-A run has an id, a UTC timestamp, and an evidence directory:
+A run has an id, a UTC timestamp with a random suffix, and an evidence
+directory. `mkdir` fails on an existing directory, so two runs never share
+one:
 
 ```bash
-RUN_ID=$(date -u +%Y%m%dT%H%M%SZ)
+RUN_ID=$(date -u +%Y%m%dT%H%M%SZ)-$(od -An -N3 -tx1 /dev/urandom | tr -d ' \n')
 EV=.verification-evidence/$RUN_ID
-mkdir -p "$EV"
+mkdir -p .verification-evidence && mkdir "$EV"
 ```
 
 `.verification-evidence/` is gitignored. Every file a run produces goes in
@@ -340,8 +342,9 @@ It signs up `verify-<timestamp>-<random>@example.com` with the password
 mailcatcher, opens its link in a fresh browser context, logs in, and asks
 GraphQL for `currentUser`, which must have a `default` tenant. It writes screenshots, `activation-email.html`,
 `current-user.json`, `storage-state.json`, `mailcatcher-message-ids.json`
-and `result.json` (with the email, the password and `created`, true when
-this run's sign-up made the account) to `$EV/auth/`, and prints
+and `result.json` (with the email; `created`, true when the server
+accepted this run's sign-up; and the password, only when `created`) to
+`$EV/auth/`, and prints
 one `PASS` or `FAIL` line per step. Flags: `--email`, `--password`.
 Environment: `BASE_URL` (default `http://localhost:3000`),
 `MAILCATCHER_URL` (default `http://localhost:1080`), `HEADED=1` to watch.

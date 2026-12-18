@@ -191,10 +191,25 @@ const findActivationEmail = async (seenIds) => {
 };
 
 let exitCode = 0;
+let created = false;
 try {
   const seenIds = await existingMessageIds();
   const signupContext = await browser.newContext();
   const signupPage = await signupContext.newPage();
+  // The server's answer to the sign-up mutation decides whether this run
+  // created the account, even if a later browser step fails.
+  // packages/webapp/src/shared/components/auth/signupForm/signUpForm.graphql.ts
+  signupPage.on('response', async (response) => {
+    const request = response.request();
+    if (
+      request.method() !== 'POST' ||
+      !response.url().includes('/api/graphql') ||
+      !(request.postData() ?? '').includes('authSignupMutation')
+    )
+      return;
+    const body = await response.json().catch(() => null);
+    if (body?.data?.signUp) created = true;
+  });
 
   await step('signup', signupPage, async () => {
     await signupPage.goto(`${BASE_URL}/en/auth/signup`);
@@ -295,11 +310,13 @@ try {
   await browser.close();
   save('result.json', {
     email,
-    password,
+    // The password of an account this run did not create stays out of the
+    // evidence.
+    password: created ? password : null,
     baseUrl: BASE_URL,
-    // True only when this run's sign-up created the account; Cleanup deletes
+    // True only when the server accepted this run's sign-up; Cleanup deletes
     // only created accounts, never an existing one passed with --email.
-    created: steps.some((s) => s.step === 'signup' && s.ok),
+    created,
     passed: exitCode === 0,
     steps,
   });
