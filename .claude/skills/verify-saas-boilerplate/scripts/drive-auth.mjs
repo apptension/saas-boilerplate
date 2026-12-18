@@ -136,7 +136,20 @@ const step = async (name, page, fn) => {
   }
 };
 
-const findActivationEmail = async () => {
+// Ids of messages already in mailcatcher before sign-up, so a stale email to
+// the same address is never taken for the new activation email.
+const existingMessageIds = async () => {
+  try {
+    const response = await fetch(`${MAILCATCHER_URL}/messages`, {
+      signal: AbortSignal.timeout(15_000),
+    });
+    return new Set(response.ok ? (await response.json()).map((m) => m.id) : []);
+  } catch {
+    return new Set();
+  }
+};
+
+const findActivationEmail = async (seenIds) => {
   const deadline = Date.now() + EMAIL_TIMEOUT_MS;
   let messages = [];
   let lastError = null;
@@ -152,6 +165,7 @@ const findActivationEmail = async () => {
       // packages/webapp-libs/webapp-emails/src/templates/accountActivation/accountActivation.component.tsx
       const match = messages.find(
         (m) =>
+          !seenIds.has(m.id) &&
           m.recipients.some((r) => sameAddress(r, email)) &&
           m.subject.includes('Verify your email'),
       );
@@ -178,6 +192,7 @@ const findActivationEmail = async () => {
 
 let exitCode = 0;
 try {
+  const seenIds = await existingMessageIds();
   const signupContext = await browser.newContext();
   const signupPage = await signupContext.newPage();
 
@@ -199,10 +214,16 @@ try {
 
   let confirmUrl;
   await step('activation-email', null, async () => {
-    const message = await findActivationEmail();
-    const html = await (
-      await fetch(`${MAILCATCHER_URL}/messages/${message.id}.html`)
-    ).text();
+    const message = await findActivationEmail(seenIds);
+    const htmlResponse = await fetch(
+      `${MAILCATCHER_URL}/messages/${message.id}.html`,
+      { signal: AbortSignal.timeout(15_000) },
+    );
+    if (!htmlResponse.ok)
+      throw new Error(
+        `Mailcatcher returned HTTP ${htmlResponse.status} for message ${message.id}`,
+      );
+    const html = await htmlResponse.text();
     save('activation-email.html', html);
     const link = html.match(/https?:\/\/[^"'\s<>]*\/auth\/confirm\/[^"'\s<>]+/);
     if (!link)
@@ -276,6 +297,9 @@ try {
     email,
     password,
     baseUrl: BASE_URL,
+    // True only when this run's sign-up created the account; Cleanup deletes
+    // only created accounts, never an existing one passed with --email.
+    created: steps.some((s) => s.step === 'signup' && s.ok),
     passed: exitCode === 0,
     steps,
   });

@@ -61,10 +61,17 @@ Python runs inside the backend image only.
      if [ -z "$d" ]; then echo "unknown owner: $port"; continue; fi
      case "$(realpath "$d")/" in "$TOP"/*) echo "this checkout: $d" ;; *) echo "other checkout: $d" ;; esac
    done
+   BACKEND_PROJECT=$(docker ps --filter publish=5001 --format '{{.Label "com.docker.compose.project"}}' | head -1)
+   MAIL_PROJECT=$(docker ps --filter publish=1080 --format '{{.Label "com.docker.compose.project"}}' | head -1)
+   if nc -z localhost 1080 2> /dev/null && [ "$MAIL_PROJECT" != "$BACKEND_PROJECT" ]; then
+     echo "other mailcatcher: ${MAIL_PROJECT:-unknown}"
+   fi
    ```
 
-   Any `other checkout` or `unknown owner` line stops the run: report
-   which process holds the port. A held 5001 without a compose label is
+   Any `other checkout`, `unknown owner` or `other mailcatcher` line stops
+   the run: report which process holds the port. Mailcatcher on 1080 must
+   belong to the same compose project as the backend, or Doctor and
+   Cleanup would act on someone else's mail. A held 5001 without a compose label is
    not a stack from this repository. `realpath` matters on macOS, where `/tmp` is `/private/tmp`.
    The backend's compose project, for step 2, is
    `docker ps --filter publish=5001 --format '{{.Label "com.docker.compose.project"}}'`.
@@ -238,8 +245,10 @@ matches the change, and follow its recipe. The tools:
   The container runs `python manage.py` directly.
 - **Test user**: run `scripts/drive-auth.mjs` (see Helpers) first. It
   signs up a fresh confirmed user and leaves a logged-in storage state for
-  every other recipe. Add every account the run creates to `testUsers` in
-  `owned.json`, from every attempt.
+  every other recipe. Add an account to `testUsers` in `owned.json` only
+  when its `result.json` has `"created": true`, from every attempt;
+  Cleanup deletes by email, so an existing account passed with `--email`
+  must never land there.
 
 ## Evidence
 
@@ -331,7 +340,8 @@ It signs up `verify-<timestamp>-<random>@example.com` with the password
 mailcatcher, opens its link in a fresh browser context, logs in, and asks
 GraphQL for `currentUser`, which must have a `default` tenant. It writes screenshots, `activation-email.html`,
 `current-user.json`, `storage-state.json`, `mailcatcher-message-ids.json`
-and `result.json` (with the email and password) to `$EV/auth/`, and prints
+and `result.json` (with the email, the password and `created`, true when
+this run's sign-up made the account) to `$EV/auth/`, and prints
 one `PASS` or `FAIL` line per step. Flags: `--email`, `--password`.
 Environment: `BASE_URL` (default `http://localhost:3000`),
 `MAILCATCHER_URL` (default `http://localhost:1080`), `HEADED=1` to watch.
