@@ -264,6 +264,10 @@ export const PasskeysCard = ({ canManagePasskeys = false }: PasskeysCardProps) =
                     size="icon"
                     onClick={() => handleDelete(passkey.id)}
                     disabled={deletingId === passkey.id}
+                    aria-label={intl.formatMessage(
+                      { defaultMessage: 'Delete passkey {name}', id: 'Passkeys Card / Delete Button Label' },
+                      { name: passkey.name }
+                    )}
                     className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                   >
                     {deletingId === passkey.id ? (

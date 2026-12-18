@@ -6,7 +6,7 @@ import {
 } from '@sb/webapp-api-client';
 import { currentUserFactory, fillCommonQueryWithUser } from '@sb/webapp-api-client/tests/factories';
 import { composeMockedQueryResult } from '@sb/webapp-api-client/tests/utils';
-import { screen, within } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { RoutesConfig } from '../../../../../config/routes';
@@ -163,13 +163,7 @@ describe('PasskeysCard: Component', () => {
 
       render(<PasskeysCard canManagePasskeys />, { apolloMocks, routerProps });
 
-      // The delete button has no accessible name, so find it inside the passkey's row.
-      let passkeyRow: HTMLElement | null = await screen.findByText('MacBook Touch ID');
-      while (passkeyRow && within(passkeyRow).queryAllByRole('button').length === 0) {
-        passkeyRow = passkeyRow.parentElement;
-      }
-      if (!passkeyRow) throw new Error('Passkey row not found');
-      await userEvent.click(within(passkeyRow).getByRole('button'));
+      await userEvent.click(await screen.findByRole('button', { name: /delete passkey macbook touch id/i }));
 
       const toast = await screen.findByTestId('toast-1');
       expect(toast).toHaveTextContent(/deleted successfully/i);
