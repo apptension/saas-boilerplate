@@ -1,6 +1,8 @@
 const AREA_LABELS = ['backend', 'frontend', 'infra', 'tooling', 'docs'];
 const KIND_LABELS = ['bug', 'enhancement', 'question'];
 const DUPLICATE_LABEL = 'duplicate';
+// An open issue with this label stops every factory agent, so it is never closed
+const KILL_SWITCH_LABEL = 'factory-stop';
 const MAX_REASON_LENGTH = 300;
 const VERDICT_KEYS = [
   'area_labels',
@@ -87,7 +89,11 @@ function decideIntakeActions(raw, ctx) {
 
   const warnings = [];
   const { duplicate_of: duplicateOf } = verdict;
-  if (duplicateOf !== null) {
+  if (duplicateOf !== null && ctx.issue.labels.includes(KILL_SWITCH_LABEL)) {
+    warnings.push(
+      `Ignored duplicate_of #${duplicateOf}: #${ctx.issueNumber} carries ${KILL_SWITCH_LABEL}`,
+    );
+  } else if (duplicateOf !== null) {
     // Only an older issue can be the original, so two issues opened together
     // can never close each other
     if (

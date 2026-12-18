@@ -104,6 +104,16 @@ const dupNoLabel = decideIntakeActions(
 assert.equal(dupNoLabel.action, 'close-duplicate');
 assert.deepEqual(dupNoLabel.labels, []);
 
+// An issue carrying `factory-stop` is never closed: closing it would switch
+// the factory's kill switch off. It is labelled instead
+const stop = decideIntakeActions(
+  verdict({ duplicate_of: 3 }),
+  ctx({ issue: { state: 'open', locked: false, labels: ['factory-stop'] } }),
+);
+assert.equal(stop.action, 'label');
+assert.deepEqual(stop.labels, ['backend', 'bug']);
+assert.ok(stop.warnings.some((w) => w.includes('factory-stop')));
+
 // An invalid duplicate target is ignored and the issue is labelled instead:
 // the issue itself, a number that is not open (closed issue or pull request),
 // a non-positive number, and an open issue newer than this one (two issues
