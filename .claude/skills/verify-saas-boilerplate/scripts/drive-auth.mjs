@@ -139,20 +139,27 @@ const step = async (name, page, fn) => {
 const findActivationEmail = async () => {
   const deadline = Date.now() + EMAIL_TIMEOUT_MS;
   let messages = [];
+  let lastError = null;
   while (Date.now() < deadline) {
-    // The deadline also bounds a stalled request.
-    const response = await fetch(`${MAILCATCHER_URL}/messages`, {
-      signal: AbortSignal.timeout(Math.max(deadline - Date.now(), 1)),
-    }).catch(() => null);
-    if (!response) break;
-    messages = await response.json();
-    // packages/webapp-libs/webapp-emails/src/templates/accountActivation/accountActivation.component.tsx
-    const match = messages.find(
-      (m) =>
-        m.recipients.some((r) => sameAddress(r, email)) &&
-        m.subject.includes('Verify your email'),
-    );
-    if (match) return match;
+    try {
+      // The deadline also bounds a stalled request.
+      const response = await fetch(`${MAILCATCHER_URL}/messages`, {
+        signal: AbortSignal.timeout(Math.max(deadline - Date.now(), 1)),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      messages = await response.json();
+      lastError = null;
+      // packages/webapp-libs/webapp-emails/src/templates/accountActivation/accountActivation.component.tsx
+      const match = messages.find(
+        (m) =>
+          m.recipients.some((r) => sameAddress(r, email)) &&
+          m.subject.includes('Verify your email'),
+      );
+      if (match) return match;
+    } catch (error) {
+      // A transient mailcatcher failure is retried until the deadline.
+      lastError = String(error.message ?? error);
+    }
     await new Promise((resolve) => setTimeout(resolve, 2_000));
   }
   // A shared mailcatcher holds other users' mail; keep only this account's.
@@ -163,7 +170,9 @@ const findActivationEmail = async () => {
     ),
   });
   throw new Error(
-    `No email to ${email} in mailcatcher after ${EMAIL_TIMEOUT_MS / 1000}s; is celery_default running?`,
+    lastError
+      ? `Mailcatcher at ${MAILCATCHER_URL} kept failing for ${EMAIL_TIMEOUT_MS / 1000}s: ${lastError}`
+      : `No email to ${email} in mailcatcher after ${EMAIL_TIMEOUT_MS / 1000}s; is celery_default running?`,
   );
 };
 

@@ -55,14 +55,17 @@ Python runs inside the backend image only.
    BACKEND_DIR=$(docker ps --filter publish=5001 --format '{{.Label "com.docker.compose.project.working_dir"}}' | head -1)
    VITE_PID=$(lsof -nP -iTCP:3000 -sTCP:LISTEN -t | head -1)
    VITE_DIR=$([ -n "$VITE_PID" ] && lsof -a -p "$VITE_PID" -d cwd -Fn | sed -n 's/^n//p')
-   for d in "$BACKEND_DIR" "$VITE_DIR"; do
-     [ -n "$d" ] || continue
+   for pair in "5001:$BACKEND_DIR" "3000:$VITE_DIR"; do
+     port=${pair%%:*} d=${pair#*:}
+     nc -z localhost "$port" 2> /dev/null || continue
+     if [ -z "$d" ]; then echo "unknown owner: $port"; continue; fi
      case "$(realpath "$d")/" in "$TOP"/*) echo "this checkout: $d" ;; *) echo "other checkout: $d" ;; esac
    done
    ```
 
-   Any `other checkout` line stops the run: report which checkout holds
-   the port. `realpath` matters on macOS, where `/tmp` is `/private/tmp`.
+   Any `other checkout` or `unknown owner` line stops the run: report
+   which process holds the port. A held 5001 without a compose label is
+   not a stack from this repository. `realpath` matters on macOS, where `/tmp` is `/private/tmp`.
    The backend's compose project, for step 2, is
    `docker ps --filter publish=5001 --format '{{.Label "com.docker.compose.project"}}'`.
 
@@ -135,8 +138,10 @@ Python runs inside the backend image only.
    A missing `compose.verify.yml` makes every `docker compose` call fail,
    which is safer than one that silently uses the shared database.
 
-3. **Dependencies.** `pnpm install` when `node_modules` is missing. Once
-   per machine, `pnpm exec playwright install chromium`.
+3. **Dependencies.** `pnpm install --frozen-lockfile` at the repository
+   root, every run: it is quick when nothing changed, and it installs
+   `playwright` in a checkout that predates it. Once per machine,
+   `pnpm exec playwright install chromium`.
 
 4. **Env file and shared DB volume.** `pnpm nx run core:setup` creates the
    root `.env` from `.env.shared` and the external volume

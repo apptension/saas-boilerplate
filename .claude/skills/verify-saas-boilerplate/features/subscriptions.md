@@ -51,6 +51,8 @@ A tenant owner sees the tenant's Stripe subscription and can change it. Sub-feat
 
 ## Recipe
 
+Run this recipe only on a stack this run started (its own Compose project and DB volume). The Stripe seed commands act on every tenant in the database: `init_customers_plans` creates a Stripe customer and plan for each tenant without one, so on a reused stack it would change other people's tenants and the shared Stripe test account.
+
 1. Check keys: `docker compose exec backend python manage.py shell -c 'from django.conf import settings; print(settings.STRIPE_ENABLED, settings.STRIPE_LIVE_MODE)'`. Expect `True False`. If not, stop and report the missing key; do not mark the recipe proven.
 2. Seed Stripe in this order: `docker compose exec backend python manage.py djstripe_sync_models Product Price`, then `python manage.py init_subscriptions`, then `python manage.py init_customers_plans` (same `exec` form). Save output to `.verification-evidence/<run-id>/stripe-init.txt`.
 3. Run `node .claude/skills/verify-saas-boilerplate/scripts/drive-auth.mjs --evidence "$EV"` only after step 2. The helper's email and password are in `$EV/auth/result.json`. The tenant signal needs the `free_plan` price.

@@ -47,22 +47,22 @@ A user works inside organizations (tenants), invites people by email and control
 
 ## Recipe
 
-Main path (browser). `RUN=.verification-evidence/<run-id>`.
+Main path (browser). Paths use `$EV` from the run's `env.sh` (see `../SKILL.md`).
 
-1. Owner: run `node .claude/skills/verify-saas-boilerplate/scripts/drive-auth.mjs --evidence $RUN`. The helper's email and password are in `$RUN/auth/result.json`. The storage state is at `$RUN/auth/storage-state.json`.
-2. Invitee: run the helper again with `--evidence $RUN/invitee --email verify-<run-id>-invitee@example.com --password Verify-<run-id>!`. Its storage state is at `$RUN/invitee/auth/storage-state.json`. Making the account first means the invitation is linked to a user and an in-app notification is also sent.
+1. Owner: run `node .claude/skills/verify-saas-boilerplate/scripts/drive-auth.mjs --evidence $EV`. The helper's email and password are in `$EV/auth/result.json`. The storage state is at `$EV/auth/storage-state.json`.
+2. Invitee: run the helper again with `--evidence $EV/invitee --email verify-<run-id>-invitee@example.com --password Verify-<run-id>!`. Its storage state is at `$EV/invitee/auth/storage-state.json`. Making the account first means the invitation is linked to a user and an in-app notification is also sent.
 3. Create the organization (owner context), selectors from `tenantForm.component.tsx` and `addTenantForm.component.tsx`:
    - `page.goto('http://localhost:3000/en/add-tenant')`, expect the text "Add Organization".
    - `page.getByLabel('Name:').fill('Verify Org <run-id>')`.
    - Start `page.waitForResponse(r => r.url().includes('/api/graphql') && r.request().postData()?.includes('addTenantMutation'))`, then click `page.getByRole('button', { name: 'Create organization' })`.
-   - Read `data.createTenant.tenantEdge.node.id` from the response as `tenantId`. Save it to `$RUN/tenants/create-tenant.json`.
+   - Read `data.createTenant.tenantEdge.node.id` from the response as `tenantId`. Save it to `$EV/tenants/create-tenant.json`.
    - Expect the toast text "Organization added successfully!" (`getByText(...).first()`). Screenshot `01-tenant-created.png`.
 4. Invite the member, selectors from `tenantInvitationForm.component.tsx` and `tenantMembers.component.tsx`:
    - `page.goto(`http://localhost:3000/en/${tenantId}/tenant/settings/members`)`. Expect "Invite new member".
    - `page.getByLabel('Email:').fill(inviteeEmail)`.
    - Click `page.getByRole('button', { name: 'Select roles' })`, then `page.getByRole('button', { name: /^Member\b/ })`, then `page.getByRole('button', { name: 'Invite', exact: true })`.
    - Expect "User invited successfully!". The row `page.getByRole('row').filter({ hasText: inviteeEmail })` shows "No" and a "Resend" button. Screenshot `02-invited.png`.
-5. Read the email: poll `GET http://localhost:1080/messages` (up to 90 s) for a message with a recipient equal to `inviteeEmail` once its angle brackets are stripped (mailcatcher lists `<address>`; compare lowercased) and whose `subject` is "You're invited to join a team". Fetch `GET /messages/<id>.html` and save it as `$RUN/tenants/invitation-email.html`. Extract the token with `/tenant-invitation\/([0-9a-z]+-[0-9a-f]+)/`.
+5. Read the email: poll `GET http://localhost:1080/messages` (up to 90 s) for a message with a recipient equal to `inviteeEmail` once its angle brackets are stripped (mailcatcher lists `<address>`; compare lowercased) and whose `subject` is "You're invited to join a team". Fetch `GET /messages/<id>.html` and save it as `$EV/tenants/invitation-email.html`. Extract the token with `/tenant-invitation\/([0-9a-z]+-[0-9a-f]+)/`.
 6. Accept (invitee context), selectors from `tenantInvitation.component.tsx`:
    - `page.goto(`http://localhost:3000/en/tenant-invitation/${token}`)`. Expect "Organization Invitation" and the text `Verify Org <run-id>`. Screenshot `03-invitation.png`.
    - Click `page.getByRole('button', { name: 'Accept invitation' })`. Expect "Invitation accepted!". The URL then contains `tenantId`. Screenshot `04-accepted.png`.
@@ -105,4 +105,4 @@ Secondary path (API only, same two users). Log in each user with curl into its o
 - `drive-auth.mjs` saves evidence under `<evidence>/auth/`. Point the second run at a subfolder so the storage states do not clash.
 - Open point: whether `generateTenantPath` yields `/en/<id>/` or `/en//<id>/` after creation is not clear from source. Assert that the URL contains `tenantId`, not the exact URL.
 - Open point: the accessible names of role buttons join the role name with the "System" or "(System)" badge text. The regexes above match on the prefix only. Confirm them on the first run.
-- Evidence in `$RUN/tenants/`: `create-tenant.json`, `invite-response.json` (from `waitForResponse`), `invitation-email.html`, `accept-response.json`, `assign-roles-response.json`, `db-memberships.txt`, screenshots `01` to `05`, and a `run.md` with each step's result.
+- Evidence in `$EV/tenants/`: `create-tenant.json`, `invite-response.json` (from `waitForResponse`), `invitation-email.html`, `accept-response.json`, `assign-roles-response.json`, `db-memberships.txt`, screenshots `01` to `05`, and a `run.md` with each step's result.
