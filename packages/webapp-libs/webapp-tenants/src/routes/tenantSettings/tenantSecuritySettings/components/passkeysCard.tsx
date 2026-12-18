@@ -271,7 +271,7 @@ export const PasskeysCard = ({ canManagePasskeys = false }: PasskeysCardProps) =
                               defaultMessage: 'Delete passkey {name} ({owner})',
                               id: 'Passkeys Card / Delete Button Label With Owner',
                             },
-                            { name: passkey.name, owner: String(passkey.userName ?? passkey.userEmail) }
+                            { name: passkey.name, owner: String(passkey.userEmail) }
                           )
                         : intl.formatMessage(
                             { defaultMessage: 'Delete passkey {name}', id: 'Passkeys Card / Delete Button Label' },

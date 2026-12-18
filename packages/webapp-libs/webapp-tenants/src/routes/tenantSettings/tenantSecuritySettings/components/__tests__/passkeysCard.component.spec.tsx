@@ -153,8 +153,18 @@ describe('PasskeysCard: Component', () => {
         createMockPasskey({ id: 'passkey-2', name: 'My Passkey', userName: 'Bob', userEmail: 'bob@example.com' }),
       ]);
 
-      expect(await screen.findByRole('button', { name: 'Delete passkey My Passkey (Alice)' })).toBeInTheDocument();
-      expect(await screen.findByRole('button', { name: 'Delete passkey My Passkey (Bob)' })).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: 'Delete passkey My Passkey (alice@example.com)' })).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: 'Delete passkey My Passkey (bob@example.com)' })).toBeInTheDocument();
+    });
+
+    it('should tell apart passkeys of owners with the same display name by their email', async () => {
+      renderComponent(true, [
+        createMockPasskey({ id: 'passkey-1', name: 'My Passkey', userName: 'Alex', userEmail: 'alex.a@example.com' }),
+        createMockPasskey({ id: 'passkey-2', name: 'My Passkey', userName: 'Alex', userEmail: 'alex.b@example.com' }),
+      ]);
+
+      expect(await screen.findByRole('button', { name: 'Delete passkey My Passkey (alex.a@example.com)' })).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: 'Delete passkey My Passkey (alex.b@example.com)' })).toBeInTheDocument();
     });
   });
 
