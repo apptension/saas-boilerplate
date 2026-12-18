@@ -138,8 +138,10 @@ To take an urgent security fix before it is 7 days old, bypass the gate for that
 
 - **pnpm:** add the package to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`, then upgrade it in every
   workspace package, also where it is only an indirect dependency. An entry can be a name (`"@babel/code-frame"`), a
-  pattern (`"@babel/*"`) or, from pnpm 10.19, one version (`"@babel/code-frame@8.1.8"`). If the fix needs other new
-  releases, pnpm stops with `ERR_PNPM_NO_MATURE_MATCHING_VERSION` and names the next one: add it too.
+  pattern (`"@babel/*"`) or, from pnpm 10.19, one version (`"@babel/code-frame@8.1.8"`). The upgrade stops with
+  `ERR_PNPM_NO_MATURE_MATCHING_VERSION` when it meets another release younger than 7 days: one the fix depends on, or
+  one already in `pnpm-lock.yaml`, such as a Dependabot update merged this week. The error names the package: add it
+  too, and run the upgrade again.
 
   ```yaml
   minimumReleaseAgeExclude:
