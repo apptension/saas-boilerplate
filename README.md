@@ -136,17 +136,19 @@ from an existing lockfile are not affected.
 
 To take an urgent security fix before it is 7 days old, bypass the gate for that package only:
 
-- **pnpm:** add the package to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`, then upgrade it. An entry can be a
-  name (`"@babel/core"`), a pattern (`"@babel/*"`) or one version (`"@babel/core@8.1.8"`). If the fix needs other new
+- **pnpm:** add the package to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`, then upgrade it in every
+  workspace package, also where it is only an indirect dependency. An entry can be a name (`"@babel/code-frame"`), a
+  pattern (`"@babel/*"`) or, from pnpm 10.19, one version (`"@babel/code-frame@8.1.8"`). If the fix needs other new
   releases, pnpm stops with `ERR_PNPM_NO_MATURE_MATCHING_VERSION` and names the next one: add it too.
 
   ```yaml
   minimumReleaseAgeExclude:
-    - "@babel/core@8.1.8"
+    - '@babel/code-frame'
+    - '@babel/helper-validator-identifier'
   ```
 
   ```sh
-  pnpm update @babel/core --latest
+  pnpm update -r @babel/code-frame
   ```
 
   Remove the entry after the lockfile is updated. pnpm keeps versions that are already in `pnpm-lock.yaml`.
