@@ -49,7 +49,15 @@ const tag = `${new Date()
   .replace(/[-:.]/g, '')
   .slice(0, 15)
   .toLowerCase()}-${randomBytes(3).toString('hex')}`;
-const email = args.email ?? `verify-${tag}@example.com`;
+// Normalise like Django's normalize_email (domain lowercased): sign-up stores
+// that form, and this app's login matches the stored email exactly.
+const normalizeEmail = (address) => {
+  const at = address.lastIndexOf('@');
+  return at < 0
+    ? address
+    : address.slice(0, at) + address.slice(at).toLowerCase();
+};
+const email = normalizeEmail(args.email ?? `verify-${tag}@example.com`);
 const password = args.password ?? `Verify-${tag}!`;
 // Mailcatcher lists recipients as `<address>`.
 const sameAddress = (recipient, address) =>
@@ -311,7 +319,8 @@ try {
     const body = await response.json();
     save('current-user.json', body);
     const user = body.data?.currentUser;
-    if (user?.email !== email)
+    // Django lowercases the domain on save, so compare without case.
+    if (user?.email?.toLowerCase() !== email.toLowerCase())
       throw new Error(
         `currentUser is ${JSON.stringify(user)}, expected ${email}`,
       );

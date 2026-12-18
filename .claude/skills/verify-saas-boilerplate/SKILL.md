@@ -278,15 +278,19 @@ Run it once the run ends, failed runs included. Start the shell call with
 `. .verification-evidence/<RUN_ID>/env.sh`.
 
 1. Delete the run's test users and their default tenants by exact email,
-   and nothing else. GraphQL ids are hashids, so match on the email:
+   and nothing else. GraphQL ids are hashids, so match on the email, without case (Django lowercases the domain on save):
 
    ```bash
    docker compose exec -T backend python manage.py shell -c "
    from django.contrib.auth import get_user_model
+   from django.db.models import Q
    from apps.multitenancy.models import Tenant
    emails = ['<email>']
-   print(Tenant.objects.filter(creator__email__in=emails, type='default').delete())
-   print(get_user_model().objects.filter(email__in=emails).delete())"
+   users = Q(pk__in=[])
+   for e in emails: users |= Q(email__iexact=e)
+   owned = get_user_model().objects.filter(users)
+   print(Tenant.objects.filter(creator__in=owned, type='default').delete())
+   print(owned.delete())"
    ```
 
 2. Delete every email addressed to a test user:
@@ -351,7 +355,7 @@ GraphQL for `currentUser`, which must have a `default` tenant. It writes screens
 and `result.json` (with the email; `created`, true when the server
 accepted this run's sign-up; and the password, only when `created`) to
 `$EV/auth/`, and prints
-one `PASS` or `FAIL` line per step. Flags: `--email`, `--password`.
+one `PASS` or `FAIL` line per step. Flags: `--email` (its domain is lowercased first, as Django stores it; login matches the stored email exactly), `--password`.
 Environment: `BASE_URL` (default `http://localhost:3000`),
 `MAILCATCHER_URL` (default `http://localhost:1080`), `HEADED=1` to watch.
 Exit 0 means every step passed, 1 a step failed, 2 bad usage or missing
