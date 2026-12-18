@@ -130,10 +130,12 @@ Compose v2.24 or later. Python runs inside the backend image only.
    renders every email with it, so a missing build means no activation
    email.
 
-6. **Images.** `pnpm nx run-many --target=compose-build-image --projects=backend,workers`.
+6. **Images.** `pnpm nx run-many --target=compose-build-image --projects=backend,workers --skip-nx-cache`.
    The images take the run's project name (`<project>-backend`,
-   `<project>-workers`). The first build on a machine takes several
-   minutes; later runs reuse Docker's layer cache.
+   `<project>-workers`). Nx caches this target without the project name
+   in its inputs (`nx.json`), so `--skip-nx-cache` makes it build the
+   run's images. The first build on a machine takes several minutes;
+   later runs reuse Docker's layer cache.
 
 7. **Backend services.**
 
