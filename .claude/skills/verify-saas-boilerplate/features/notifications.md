@@ -48,7 +48,7 @@
 
 1. Run `node .claude/skills/verify-saas-boilerplate/scripts/drive-auth.mjs --evidence "$EV"`. The storage state is `$EV/auth/storage-state.json`. The helper's email and password are in `$EV/auth/result.json`. Below, `<email>` is that email.
 2. Write `.verification-evidence/<run-id>/notifications.mjs`. It launches Chromium, `browser.newContext({ storageState })`, records WebSocket frames with `page.on('websocket', ws => ws.on('framereceived', ...))`, and opens `http://localhost:3000/en`.
-3. Wait for the bell: `page.getByRole('button', { name: 'Open notifications' })` (aria-label in `notificationsButton.component.tsx`). Expect `data-unread="false"`. Screenshot `01-bell-empty.png`.
+3. Wait for the bell: `page.getByRole('button', { name: 'Open notifications' })` (aria-label in `notificationsButton.component.tsx`). Expect `data-unread="false"`. Screenshot `01-bell-empty.png`. Then wait until the page has started the live subscription, so the trigger cannot fire before it: `const ws = await page.waitForEvent('websocket')` (if not already open) and `ws.waitForEvent('framesent', (f) => String(f.payload).includes('notificationCreated'))`.
 4. From the same script, with the page still open, run the trigger with `execFileSync('docker', ['compose', 'exec', '-T', 'backend', 'python', 'manage.py', 'shell', '-c', code])`, where `code` is:
    ```python
    from apps.users.models import User

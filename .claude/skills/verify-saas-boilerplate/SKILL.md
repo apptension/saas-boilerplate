@@ -61,7 +61,8 @@ Python runs inside the backend image only.
      port=${pair%%:*} d=${pair#*:}
      nc -z localhost "$port" 2> /dev/null || continue
      if [ -z "$d" ]; then echo "unknown owner: $port"; continue; fi
-     case "$(realpath "$d")/" in "$TOP"/*) echo "this checkout: $d" ;; *) echo "other checkout: $d" ;; esac
+     owner_top=$(git -C "$d" rev-parse --show-toplevel 2> /dev/null)
+     if [ -n "$owner_top" ] && [ "$(realpath "$owner_top")" = "$TOP" ]; then echo "this checkout: $d"; else echo "other checkout: $d"; fi
    done
    BACKEND_PROJECT=$(docker ps --filter publish=5001 --format '{{.Label "com.docker.compose.project"}}' | head -1)
    MAIL_PROJECT=$(docker ps --filter publish=1080 --format '{{.Label "com.docker.compose.project"}}' | head -1)
@@ -143,6 +144,11 @@ Python runs inside the backend image only.
      `services:`; the services still reach each other on the compose
      network. For mailcatcher, keep the UI port with
      `ports: !override ['1080:1080']`.
+     Resetting 4566 keeps LocalStack reachable from the containers, but
+     the browser loads S3 files from `localhost:4566`
+     (`AWS_S3_CUSTOM_DOMAIN` in `docker-compose.local.yml`), so uploaded
+     files such as avatars and documents do not load in the browser. Auth
+     is unaffected.
 
    A missing `compose.verify.yml` makes every `docker compose` call fail,
    which is safer than one that silently uses the shared database.

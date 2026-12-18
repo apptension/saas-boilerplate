@@ -138,15 +138,25 @@ const step = async (name, page, fn) => {
 
 // Ids of messages already in mailcatcher before sign-up, so a stale email to
 // the same address is never taken for the new activation email.
+// An unreadable inbox is not an empty one: retry, then stop before sign-up.
 const existingMessageIds = async () => {
-  try {
-    const response = await fetch(`${MAILCATCHER_URL}/messages`, {
-      signal: AbortSignal.timeout(15_000),
-    });
-    return new Set(response.ok ? (await response.json()).map((m) => m.id) : []);
-  } catch {
-    return new Set();
+  const deadline = Date.now() + 15_000;
+  let lastError;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(`${MAILCATCHER_URL}/messages`, {
+        signal: AbortSignal.timeout(Math.max(deadline - Date.now(), 1)),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return new Set((await response.json()).map((m) => m.id));
+    } catch (error) {
+      lastError = String(error.message ?? error);
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+    }
   }
+  throw new Error(
+    `Mailcatcher at ${MAILCATCHER_URL} is unreadable before sign-up: ${lastError}`,
+  );
 };
 
 const findActivationEmail = async (seenIds) => {
@@ -192,6 +202,7 @@ const findActivationEmail = async (seenIds) => {
 
 let exitCode = 0;
 let created = false;
+let signupSent = false;
 try {
   const seenIds = await existingMessageIds();
   const signupContext = await browser.newContext();
@@ -199,6 +210,14 @@ try {
   // The server's answer to the sign-up mutation decides whether this run
   // created the account, even if a later browser step fails.
   // packages/webapp/src/shared/components/auth/signupForm/signUpForm.graphql.ts
+  signupPage.on('request', (request) => {
+    if (
+      request.method() === 'POST' &&
+      request.url().includes('/api/graphql') &&
+      (request.postData() ?? '').includes('authSignupMutation')
+    )
+      signupSent = true;
+  });
   signupPage.on('response', async (response) => {
     const request = response.request();
     if (
@@ -308,6 +327,10 @@ try {
   console.error(`FAILED: ${error.message ?? error}`);
 } finally {
   await browser.close();
+  // A generated address is unique to this run, so once the sign-up request
+  // went out, any account with it is this run's, even if the server failed
+  // after saving the user.
+  if (!args.email && signupSent) created = true;
   save('result.json', {
     email,
     // The password of an account this run did not create stays out of the
