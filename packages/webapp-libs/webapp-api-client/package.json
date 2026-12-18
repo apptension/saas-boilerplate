@@ -10,7 +10,7 @@
     "type-check": "tsc --noEmit --project tsconfig.lib.json"
   },
   "dependencies": {
-    "@apollo/client": "^4.0.11",
+    "@apollo/client": "^4.3.11",
     "@sb/webapp-core": "workspace:*",
     "apollo-upload-client": "^19.0.0",
     "axios": "^1.22.0",
