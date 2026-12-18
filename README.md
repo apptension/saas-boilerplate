@@ -131,8 +131,8 @@ pnpm install
 When pnpm or uv picks a new version of a dependency, it skips releases younger than 7 days. A malicious release pushed
 through a hijacked maintainer account is usually found and pulled from the registry within that time, so it never
 reaches `pnpm-lock.yaml` or a `uv.lock`. The gate is `minimumReleaseAge` in `pnpm-workspace.yaml` and
-`exclude-newer` under `[tool.uv]` in `packages/backend/pyproject.toml` and `packages/workers/pyproject.toml`. Installs
-from an existing lockfile are not affected.
+`exclude-newer` under `[tool.uv]` in `packages/backend/pyproject.toml` and `packages/workers/pyproject.toml`.
+Installing exactly what the lockfile lists (`pnpm install --frozen-lockfile`, `uv sync --frozen`) is not affected.
 
 To take an urgent security fix before it is 7 days old, bypass the gate for that package only:
 
@@ -165,7 +165,8 @@ To take an urgent security fix before it is 7 days old, bypass the gate for that
   The same setting can go in `pyproject.toml` as `exclude-newer-package = { boto3 = "2026-12-18T12:00:00Z" }` under
   `[tool.uv]`. Remove it after the lockfile is updated. uv keeps versions that are already in `uv.lock`.
 
-Both bypasses show up in the pull request diff, so a reviewer sees which package skipped the gate.
+Name each package that skipped the gate in the pull request description. Once the exclusion is removed, or when it was
+only on the `uv lock` command line, the diff shows nothing but new versions in the lockfile.
 
 ### Start the app
 
