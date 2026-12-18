@@ -1,2 +1,5 @@
 packages:
   - "packages/**"
+
+# Skip releases younger than 7 days (in minutes). See README: "Dependency release age".
+minimumReleaseAge: 10080

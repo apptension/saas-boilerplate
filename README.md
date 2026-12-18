@@ -52,12 +52,12 @@ and seamlessly transition from setup to innovation.
 - Install [Docker](https://docs.docker.com/get-docker)
 - Install [Node.js](https://nodejs.org/en/download/) version 22.19 or above (which can be checked by running `node -v`).
   Node.js 22.19+ is required (`engines` in the root `package.json`; `pnpm install` warns on older versions). You can use [nvm](https://github.com/nvm-sh/nvm) or [n](https://github.com/tj/n) for managing multiple Node versions installed on a single machine.
-- Install [pnpm](https://pnpm.io/installation) version 9 or above (which can be checked by running `pnpm --version`)
+- Install [pnpm](https://pnpm.io/installation) version 10.16 or above (which can be checked by running `pnpm --version`)
 - (Windows only) Install [WSL 2](https://learn.microsoft.com/en-us/windows/wsl/install)
 
 #### Optional
 
-- Install [Python](https://www.python.org/downloads/) version 3.11 (which can be checked by running `python3 --version`) and [uv](https://docs.astral.sh/uv/getting-started/installation/) (which can be checked by running
+- Install [Python](https://www.python.org/downloads/) version 3.11 (which can be checked by running `python3 --version`) and [uv](https://docs.astral.sh/uv/getting-started/installation/) version 0.9.17 or above (which can be checked by running
   `uv --version`)
   - You need this one if you want to run `uv sync` command in `packages/backend` or `packages/workers` outside
     docker container
@@ -125,6 +125,45 @@ pnpm install
 > cp .env.shared .env
 > cp packages/backend/.env.shared packages/backend/.env
 > ```
+
+#### Dependency release age
+
+When pnpm or uv picks a new version of a dependency, it skips releases younger than 7 days. A malicious release pushed
+through a hijacked maintainer account is usually found and pulled from the registry within that time, so it never
+reaches `pnpm-lock.yaml` or a `uv.lock`. The gate is `minimumReleaseAge` in `pnpm-workspace.yaml` and
+`exclude-newer` under `[tool.uv]` in `packages/backend/pyproject.toml` and `packages/workers/pyproject.toml`. Installs
+from an existing lockfile are not affected.
+
+To take an urgent security fix before it is 7 days old, bypass the gate for that package only:
+
+- **pnpm:** add the package to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`, then upgrade it. An entry can be a
+  name (`"@babel/core"`), a pattern (`"@babel/*"`) or one version (`"@babel/core@8.1.8"`). If the fix needs other new
+  releases, pnpm stops with `ERR_PNPM_NO_MATURE_MATCHING_VERSION` and names the next one: add it too.
+
+  ```yaml
+  minimumReleaseAgeExclude:
+    - "@babel/core@8.1.8"
+  ```
+
+  ```sh
+  pnpm update @babel/core --latest
+  ```
+
+  Remove the entry after the lockfile is updated. pnpm keeps versions that are already in `pnpm-lock.yaml`.
+
+- **uv:** in `packages/backend` or `packages/workers`, allow newer releases of the package up to a UTC time after the
+  fix was published. Name every package the fix needs, for example `botocore` together with `boto3`:
+
+  ```sh
+  uv lock --upgrade-package boto3 --upgrade-package botocore \
+    --exclude-newer-package boto3=2026-12-18T12:00:00Z \
+    --exclude-newer-package botocore=2026-12-18T12:00:00Z
+  ```
+
+  The same setting can go in `pyproject.toml` as `exclude-newer-package = { boto3 = "2026-12-18T12:00:00Z" }` under
+  `[tool.uv]`. Remove it after the lockfile is updated. uv keeps versions that are already in `uv.lock`.
+
+Both bypasses show up in the pull request diff, so a reviewer sees which package skipped the gate.
 
 ### Start the app
 
@@ -473,7 +512,7 @@ Infrastructure:
 - [NX](https://github.com/nrwl/nx) 19.x
 - AWS infrastructure written in [AWS CDK](https://github.com/aws/aws-cdk) 2.x
 - [Docker](https://www.docker.com/) (Latest)
-- [pnpm](https://pnpm.io/) 9+ (package manager)
+- [pnpm](https://pnpm.io/) 10.16+ (package manager)
 - GitHub or Bitbucket
 
 3rd party services:
