@@ -106,9 +106,13 @@ assert.deepEqual(dupNoLabel.labels, []);
 
 // An invalid duplicate target is ignored and the issue is labelled instead:
 // the issue itself, a number that is not open (closed issue or pull request),
-// a non-positive number
-for (const duplicate_of of [10, 99, 0, -3]) {
-  const result = decideIntakeActions(verdict({ duplicate_of }), ctx());
+// a non-positive number, and an open issue newer than this one (two issues
+// opened together must not close each other)
+for (const duplicate_of of [10, 99, 0, -3, 11]) {
+  const result = decideIntakeActions(
+    verdict({ duplicate_of }),
+    ctx({ openIssueNumbers: [3, 7, 10, 11] }),
+  );
   assert.equal(
     result.action,
     'label',

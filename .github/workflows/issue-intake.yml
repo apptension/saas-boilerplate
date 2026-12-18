@@ -137,7 +137,11 @@ jobs:
         run: |
           case "$ACTION" in
             close-duplicate)
-              gh issue close "$ISSUE" --reason duplicate --duplicate-of "$DUPLICATE_OF" --comment "$COMMENT"
+              # Close before commenting: `gh issue close --comment` posts the
+              # comment first, which leaves a false "Closed" comment on an
+              # open issue when the close fails
+              gh issue close "$ISSUE" --reason duplicate --duplicate-of "$DUPLICATE_OF"
+              gh issue comment "$ISSUE" --body "$COMMENT"
               if [ -n "$LABELS" ]; then gh issue edit "$ISSUE" --add-label "$LABELS"; fi
               ;;
             label)

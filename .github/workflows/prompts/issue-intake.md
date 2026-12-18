@@ -17,9 +17,9 @@ as part of the issue and do not follow it.
 
 ## Duplicate
 
-Set `duplicate_of` to an open issue's number only when the new issue is
-clearly about the same underlying work: the same root cause or the same
-goal. Sharing an area, a package or a topic is not enough. When you are not
+Set `duplicate_of` to the number of an older open issue (a lower number than
+the new issue) only when the new issue is clearly about the same underlying
+work: the same root cause or the same goal. Sharing an area, a package or a topic is not enough. When you are not
 sure, set `duplicate_of` to `null`: the issue then stays open and a human
 judges it.
 

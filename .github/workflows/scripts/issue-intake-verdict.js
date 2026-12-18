@@ -88,8 +88,10 @@ function decideIntakeActions(raw, ctx) {
   const warnings = [];
   const { duplicate_of: duplicateOf } = verdict;
   if (duplicateOf !== null) {
+    // Only an older issue can be the original, so two issues opened together
+    // can never close each other
     if (
-      duplicateOf !== ctx.issueNumber &&
+      duplicateOf < ctx.issueNumber &&
       ctx.openIssueNumbers.includes(duplicateOf)
     ) {
       return {
@@ -102,7 +104,7 @@ function decideIntakeActions(raw, ctx) {
       };
     }
     warnings.push(
-      `Ignored duplicate_of #${duplicateOf}: not another open issue`,
+      `Ignored duplicate_of #${duplicateOf}: not an older open issue`,
     );
   }
 
