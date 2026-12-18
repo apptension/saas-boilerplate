@@ -38,12 +38,12 @@ Compose v2.24 or later. Python runs inside the backend image only.
    for p in 5001 3000 1080; do nc -z localhost $p 2> /dev/null && echo "$p held" || echo "$p free"; done
    ```
 
-   | Ports                         | Do                                              |
-   | ----------------------------- | ----------------------------------------------- |
-   | All free                      | Start the stack, steps 2 to 8                   |
-   | 5001 and 1080 held, 3000 free | Use that backend; start the webapp only, step 8 |
-   | 5001, 3000 and 1080 held      | Use that stack; start nothing                   |
-   | Any other mix                 | Stop and report which process holds which port  |
+   | Ports                         | Do                                                               |
+   | ----------------------------- | ---------------------------------------------------------------- |
+   | All free                      | Start the stack, steps 2 to 8                                    |
+   | 5001 and 1080 held, 3000 free | Use that backend: steps 2 and 3, then start the webapp in step 8 |
+   | 5001, 3000 and 1080 held      | Use that stack: steps 2 and 3, start nothing else                |
+   | Any other mix                 | Stop and report which process holds which port                   |
 
    For a held 5001, the owning compose project is
    `docker ps --filter publish=5001 --format '{{.Label "com.docker.compose.project"}}'`.
@@ -255,8 +255,9 @@ Run it once the run ends, failed runs included. Start the shell call with
    node --input-type=module -e "
    import { readFileSync } from 'node:fs';
    const { testUsers } = JSON.parse(readFileSync('$EV/owned.json', 'utf8'));
+   const users = testUsers.map((u) => u.toLowerCase());
    const messages = await (await fetch('http://localhost:1080/messages')).json();
-   for (const m of messages.filter((m) => m.recipients.some((r) => testUsers.some((u) => r.includes(u))))) {
+   for (const m of messages.filter((m) => m.recipients.some((r) => users.includes(r.replace(/[<>\s]/g, '').toLowerCase())))) {
      console.log('DELETE', m.id, (await fetch('http://localhost:1080/messages/' + m.id, { method: 'DELETE' })).status);
    }"
    ```
@@ -302,10 +303,10 @@ still on disk.
 node .claude/skills/verify-saas-boilerplate/scripts/drive-auth.mjs --evidence "$EV"
 ```
 
-It signs up `verify-<timestamp>@example.com` with the password
-`Verify-<timestamp>!`, waits up to 90 s for the activation email in
+It signs up `verify-<timestamp>-<random>@example.com` with the password
+`Verify-<timestamp>-<random>!`, waits up to 90 s for the activation email in
 mailcatcher, opens its link in a fresh browser context, logs in, and asks
-GraphQL for `currentUser`. It writes screenshots, `activation-email.html`,
+GraphQL for `currentUser`, which must have a `default` tenant. It writes screenshots, `activation-email.html`,
 `current-user.json`, `storage-state.json`, `mailcatcher-message-ids.json`
 and `result.json` (with the email and password) to `$EV/auth/`, and prints
 one `PASS` or `FAIL` line per step. Flags: `--email`, `--password`.

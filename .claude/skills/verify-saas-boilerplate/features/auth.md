@@ -89,7 +89,7 @@ social login.
 - The confirm page fires its mutation once on load and then redirects;
   reopening a used link shows "Invalid token."
 - A password must pass Django's validators: 8 characters or more, not
-  common, not all digits. The helper's default `Verify-<timestamp>!` passes.
+  common, not all digits. The helper's default `Verify-<timestamp>-<random>!` passes.
 - Evidence in `$EV/auth/`: `01-signup.png`, `activation-email.html`,
   `03-confirm-email.png`, `04-login.png`, `current-user.json`,
   `storage-state.json`, `mailcatcher-message-ids.json`, `result.json`,

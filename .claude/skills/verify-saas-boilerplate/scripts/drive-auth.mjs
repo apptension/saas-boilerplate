@@ -8,6 +8,7 @@
 // Environment: BASE_URL (default http://localhost:3000), MAILCATCHER_URL (default http://localhost:1080),
 //   HEADED=1 to watch the browser.
 // Exit codes: 0 every step passed, 1 a step failed, 2 bad usage or missing setup.
+import { randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -42,13 +43,17 @@ const MAILCATCHER_URL = (
 ).replace(/\/$/, '');
 const EMAIL_TIMEOUT_MS = 90_000;
 
-const tag = new Date()
+// A random suffix keeps two runs started in the same second on different accounts.
+const tag = `${new Date()
   .toISOString()
   .replace(/[-:.]/g, '')
   .slice(0, 15)
-  .toLowerCase();
+  .toLowerCase()}-${randomBytes(3).toString('hex')}`;
 const email = args.email ?? `verify-${tag}@example.com`;
 const password = args.password ?? `Verify-${tag}!`;
+// Mailcatcher lists recipients as `<address>`.
+const sameAddress = (recipient, address) =>
+  recipient.replace(/[<>\s]/g, '').toLowerCase() === address.toLowerCase();
 
 const evidenceDir = join(args.evidence, 'auth');
 mkdirSync(evidenceDir, { recursive: true });
@@ -137,8 +142,11 @@ const findActivationEmail = async () => {
   while (Date.now() < deadline) {
     const response = await fetch(`${MAILCATCHER_URL}/messages`);
     messages = await response.json();
-    const match = messages.find((m) =>
-      m.recipients.some((r) => r.includes(email)),
+    // packages/webapp-libs/webapp-emails/src/templates/accountActivation/accountActivation.component.tsx
+    const match = messages.find(
+      (m) =>
+        m.recipients.some((r) => sameAddress(r, email)) &&
+        m.subject.includes('Verify your email'),
     );
     if (match) return match;
     await new Promise((resolve) => setTimeout(resolve, 2_000));
@@ -232,6 +240,11 @@ try {
     if (user?.email !== email)
       throw new Error(
         `currentUser is ${JSON.stringify(user)}, expected ${email}`,
+      );
+    // Sign-up creates one default tenant (packages/backend/apps/multitenancy/managers.py).
+    if (!user.tenants?.some((t) => t.type === 'default'))
+      throw new Error(
+        `currentUser has no default tenant: ${JSON.stringify(user.tenants)}`,
       );
     return { userId: user.id, tenants: user.tenants.length };
   });
