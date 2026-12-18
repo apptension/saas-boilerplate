@@ -140,7 +140,11 @@ const findActivationEmail = async () => {
   const deadline = Date.now() + EMAIL_TIMEOUT_MS;
   let messages = [];
   while (Date.now() < deadline) {
-    const response = await fetch(`${MAILCATCHER_URL}/messages`);
+    // The deadline also bounds a stalled request.
+    const response = await fetch(`${MAILCATCHER_URL}/messages`, {
+      signal: AbortSignal.timeout(Math.max(deadline - Date.now(), 1)),
+    }).catch(() => null);
+    if (!response) break;
     messages = await response.json();
     // packages/webapp-libs/webapp-emails/src/templates/accountActivation/accountActivation.component.tsx
     const match = messages.find(
@@ -151,7 +155,13 @@ const findActivationEmail = async () => {
     if (match) return match;
     await new Promise((resolve) => setTimeout(resolve, 2_000));
   }
-  save('mailcatcher-messages.json', messages);
+  // A shared mailcatcher holds other users' mail; keep only this account's.
+  save('mailcatcher-messages.json', {
+    total: messages.length,
+    toTestAccount: messages.filter((m) =>
+      m.recipients.some((r) => sameAddress(r, email)),
+    ),
+  });
   throw new Error(
     `No email to ${email} in mailcatcher after ${EMAIL_TIMEOUT_MS / 1000}s; is celery_default running?`,
   );

@@ -62,7 +62,7 @@ Main path (browser). `RUN=.verification-evidence/<run-id>`.
    - `page.getByLabel('Email:').fill(inviteeEmail)`.
    - Click `page.getByRole('button', { name: 'Select roles' })`, then `page.getByRole('button', { name: /^Member\b/ })`, then `page.getByRole('button', { name: 'Invite', exact: true })`.
    - Expect "User invited successfully!". The row `page.getByRole('row').filter({ hasText: inviteeEmail })` shows "No" and a "Resend" button. Screenshot `02-invited.png`.
-5. Read the email: poll `GET http://localhost:1080/messages` (up to 90 s) for a message whose `recipients` include `inviteeEmail` and whose `subject` is "You're invited to join a team". Fetch `GET /messages/<id>.html` and save it as `$RUN/tenants/invitation-email.html`. Extract the token with `/tenant-invitation\/([0-9a-z]+-[0-9a-f]+)/`.
+5. Read the email: poll `GET http://localhost:1080/messages` (up to 90 s) for a message with a recipient equal to `inviteeEmail` once its angle brackets are stripped (mailcatcher lists `<address>`; compare lowercased) and whose `subject` is "You're invited to join a team". Fetch `GET /messages/<id>.html` and save it as `$RUN/tenants/invitation-email.html`. Extract the token with `/tenant-invitation\/([0-9a-z]+-[0-9a-f]+)/`.
 6. Accept (invitee context), selectors from `tenantInvitation.component.tsx`:
    - `page.goto(`http://localhost:3000/en/tenant-invitation/${token}`)`. Expect "Organization Invitation" and the text `Verify Org <run-id>`. Screenshot `03-invitation.png`.
    - Click `page.getByRole('button', { name: 'Accept invitation' })`. Expect "Invitation accepted!". The URL then contains `tenantId`. Screenshot `04-accepted.png`.

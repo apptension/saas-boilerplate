@@ -29,7 +29,8 @@ command targets the run's stack.
 ## Launch
 
 Runtimes: Node `>=22.19`, pnpm `10.26.2` (`package.json`), Docker with
-Compose v2.24 or later. Python runs inside the backend image only.
+Compose v2.24.4 or later (the run override uses `!reset` and `!override`).
+Python runs inside the backend image only.
 
 1. **Ownership.** The stack uses fixed host ports, so one stack runs per
    machine. Check which of the three ports the user path needs answer:
@@ -45,7 +46,24 @@ Compose v2.24 or later. Python runs inside the backend image only.
    | 5001, 3000 and 1080 held      | Use that stack: steps 2 and 3, start nothing else                |
    | Any other mix                 | Stop and report which process holds which port                   |
 
-   For a held 5001, the owning compose project is
+   A held port is reused only when it serves this checkout's code;
+   otherwise the run would verify another branch. Check where the
+   backend on 5001 and Vite on 3000 run from:
+
+   ```bash
+   TOP=$(realpath "$(git rev-parse --show-toplevel)")
+   BACKEND_DIR=$(docker ps --filter publish=5001 --format '{{.Label "com.docker.compose.project.working_dir"}}' | head -1)
+   VITE_PID=$(lsof -nP -iTCP:3000 -sTCP:LISTEN -t | head -1)
+   VITE_DIR=$([ -n "$VITE_PID" ] && lsof -a -p "$VITE_PID" -d cwd -Fn | sed -n 's/^n//p')
+   for d in "$BACKEND_DIR" "$VITE_DIR"; do
+     [ -n "$d" ] || continue
+     case "$(realpath "$d")/" in "$TOP"/*) echo "this checkout: $d" ;; *) echo "other checkout: $d" ;; esac
+   done
+   ```
+
+   Any `other checkout` line stops the run: report which checkout holds
+   the port. `realpath` matters on macOS, where `/tmp` is `/private/tmp`.
+   The backend's compose project, for step 2, is
    `docker ps --filter publish=5001 --format '{{.Label "com.docker.compose.project"}}'`.
 
    Write what the run starts into `$EV/owned.json` as you go:
