@@ -17,6 +17,34 @@ function delayRequest(request?: AxiosRequestConfig) {
   });
 }
 
+function getStoredAccessToken() {
+  try {
+    return localStorage.getItem('token');
+  } catch {
+    return null;
+  }
+}
+
+function buildRetryRequest(request?: AxiosRequestConfig): AxiosRequestConfig {
+  const token = getStoredAccessToken();
+
+  if (!token && !request?.headers) {
+    return { ...request, baseURL: '/' };
+  }
+
+  const headers: Record<string, unknown> = { ...request?.headers };
+  for (const headerName of Object.keys(headers)) {
+    if (headerName.toLowerCase() === 'authorization') {
+      delete headers[headerName];
+    }
+  }
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  return { ...request, headers: headers as AxiosRequestConfig['headers'], baseURL: '/' };
+}
+
 type CreateRefreshTokenInterceptorProps = { emitter?: Emitter };
 export const createRefreshTokenInterceptor = (props?: CreateRefreshTokenInterceptorProps) => ({
   onFulfilled: (response: AxiosResponse) => response,
@@ -42,16 +70,23 @@ export const createRefreshTokenInterceptor = (props?: CreateRefreshTokenIntercep
 
       if (isRequestQueueEmpty) {
         await refreshToken();
+        let shouldForceLogout = false;
         await Promise.all(
           pendingRequests.map(async ({ request, resolve, reject }: PendingRequest) => {
             try {
-              resolve(axios.request({ ...request, baseURL: '/' }));
+              resolve(await axios.request(buildRetryRequest(request)));
             } catch (e) {
               reject(e);
+              if (axios.isAxiosError(e) && e.response?.status === StatusCodes.UNAUTHORIZED) {
+                shouldForceLogout = true;
+              }
             }
           })
         );
         pendingRequests = [];
+        if (shouldForceLogout) {
+          props?.emitter?.dispatchEvent(ApiClientEvents.FORCE_LOGOUT_REQUESTED, {});
+        }
       }
       return requestPromise;
     } catch (ex) {
