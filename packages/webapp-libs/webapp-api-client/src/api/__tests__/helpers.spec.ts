@@ -94,10 +94,7 @@ describe('api', () => {
 
           beforeEach(() => {
             localStorage.setItem('token', 'expired-access');
-            apiPostSpy.mockImplementation(async () => {
-              localStorage.setItem('token', 'new-access');
-              return { data: { access: 'new-access' } };
-            });
+            apiPostSpy.mockResolvedValue({ data: { access: 'new-access' } });
           });
 
           afterEach(() => {
