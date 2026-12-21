@@ -43,6 +43,7 @@ jobs:
           sparse-checkout: .github/workflows/prompts
 
       - name: Fetch issue, open issues and labels
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -138,6 +139,14 @@ jobs:
         run: |
           case "$ACTION" in
             close-duplicate)
+              # Re-read the issue just before closing: a maintainer may have
+              # locked it or added factory-stop after the decision step read it
+              CLOSABLE=$(gh api "repos/$GH_REPO/issues/$ISSUE" \
+                --jq '.state == "open" and (.locked | not) and ([.labels[].name] | index("factory-stop") | not)')
+              if [ "$CLOSABLE" != true ]; then
+                echo "::warning::#$ISSUE changed after the decision, left untouched"
+                exit 0
+              fi
               # Close before commenting: `gh issue close --comment` posts the
               # comment first, which leaves a false "Closed" comment on an
               # open issue when the close fails
