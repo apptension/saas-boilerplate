@@ -143,6 +143,18 @@ def test_complete_for_user_with_otp_sets_otp_cookie_and_redirects_to_otp_validat
 
 
 @BACKENDS
+@pytest.mark.parametrize("locale", ["pl", "zh"])
+def test_complete_for_user_with_otp_keeps_locale_in_otp_validation_url(
+    client, backend, provider_calls, user_factory, locale
+):
+    user_factory(email=EMAIL, otp_enabled=True, otp_verified=True)
+
+    response = sign_in(client, backend, locale=locale)
+
+    assert response["Location"] == f"http://localhost:3000/{locale}{settings.OTP_VALIDATE_PATH}"
+
+
+@BACKENDS
 @pytest.mark.parametrize(
     "next_url, expected_location",
     [

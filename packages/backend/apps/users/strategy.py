@@ -1,6 +1,7 @@
+import re
 from urllib.parse import urlsplit, urlunsplit
 
-from django.conf import settings
+from config import settings
 from social_django.strategy import DjangoStrategy
 
 from . import utils
@@ -63,10 +64,11 @@ class DjangoJWTStrategy(DjangoStrategy):
         """Points at the webapp's OTP form on the host of `url`, whatever page the sign-in started from.
 
         `url` is `next` after social_core sanitized it. `locale` comes straight from the request,
-        so only a known language code gets into the path.
+        so only a language tag such as "en" or "zh-hans" gets into the path: a value like "/evil.example"
+        would turn a relative `url` into a redirect to another host.
         """
         locale = self.session_get("locale")
-        if locale not in dict(settings.LANGUAGES):
+        if not isinstance(locale, str) or not re.fullmatch(r"[A-Za-z]{2,3}(-[A-Za-z0-9]+)*", locale):
             locale = settings.LANGUAGE_CODE
         parts = urlsplit(url)
         return urlunsplit((parts.scheme, parts.netloc, f"/{locale}{settings.OTP_VALIDATE_PATH}", "", ""))
