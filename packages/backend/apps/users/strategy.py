@@ -63,6 +63,8 @@ class DjangoJWTStrategy(DjangoStrategy):
     def _construct_otp_validate_url(self, url: str) -> str:
         """Points at the webapp's OTP form on the host of `url`, whatever page the sign-in started from.
 
+        The query of `url` goes on to the form, as in password login, so its `redirect` still applies after validation.
+
         `url` is `next` after social_core sanitized it. `locale` comes straight from the request,
         so only a language tag such as "en" or "zh-hans" gets into the path: a value like "/evil.example"
         would turn a relative `url` into a redirect to another host.
@@ -71,4 +73,4 @@ class DjangoJWTStrategy(DjangoStrategy):
         if not isinstance(locale, str) or not re.fullmatch(r"[A-Za-z]{2,3}(-[A-Za-z0-9]+)*", locale):
             locale = settings.LANGUAGE_CODE
         parts = urlsplit(url)
-        return urlunsplit((parts.scheme, parts.netloc, f"/{locale}{settings.OTP_VALIDATE_PATH}", "", ""))
+        return urlunsplit((parts.scheme, parts.netloc, f"/{locale}{settings.OTP_VALIDATE_PATH}", parts.query, ""))

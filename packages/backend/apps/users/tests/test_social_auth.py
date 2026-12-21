@@ -133,10 +133,11 @@ def test_complete_for_user_with_otp_sets_otp_cookie_and_redirects_to_otp_validat
 ):
     user_factory(email=EMAIL, otp_enabled=True, otp_verified=True)
 
-    response = sign_in(client, backend, next_url="http://localhost:3000/en/auth/login?redirect=/en/home")
+    response = sign_in(client, backend, next_url="http://localhost:3000/en/auth/login?redirect=%2Fen%2Fprofile")
 
     assert response.status_code == 302
-    assert response["Location"] == f"http://localhost:3000/en{settings.OTP_VALIDATE_PATH}"
+    # The query goes on to the OTP form, which reads `redirect` after validation, as in password login.
+    assert response["Location"] == f"http://localhost:3000/en{settings.OTP_VALIDATE_PATH}?redirect=%2Fen%2Fprofile"
     assert response.cookies[settings.OTP_AUTH_TOKEN_COOKIE].value
     assert settings.ACCESS_TOKEN_COOKIE not in response.cookies
     assert settings.REFRESH_TOKEN_COOKIE not in response.cookies
