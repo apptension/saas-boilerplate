@@ -1,4 +1,6 @@
-from config import settings
+from urllib.parse import urlsplit, urlunsplit
+
+from django.conf import settings
 from social_django.strategy import DjangoStrategy
 
 from . import utils
@@ -58,5 +60,13 @@ class DjangoJWTStrategy(DjangoStrategy):
         return self.refresh_token or self.otp_auth_token
 
     def _construct_otp_validate_url(self, url: str) -> str:
+        """Points at the webapp's OTP form on the host of `url`, whatever page the sign-in started from.
+
+        `url` is `next` after social_core sanitized it. `locale` comes straight from the request,
+        so only a known language code gets into the path.
+        """
         locale = self.session_get("locale")
-        return f"{url}/{locale}{settings.OTP_VALIDATE_PATH}"
+        if locale not in dict(settings.LANGUAGES):
+            locale = settings.LANGUAGE_CODE
+        parts = urlsplit(url)
+        return urlunsplit((parts.scheme, parts.netloc, f"/{locale}{settings.OTP_VALIDATE_PATH}", "", ""))

@@ -65,8 +65,8 @@ def provider_calls(mocker, backend):
     return calls
 
 
-def begin(client, backend, next_url=NEXT_URL):
-    response = client.get(reverse("social:begin", args=[backend]), {"next": next_url, "locale": "en"})
+def begin(client, backend, next_url=NEXT_URL, locale="en"):
+    response = client.get(reverse("social:begin", args=[backend]), {"next": next_url, "locale": locale})
     assert response.status_code == 302
     return response
 
@@ -79,8 +79,8 @@ def state_of(begin_response):
     return parse_qs(urlparse(begin_response["Location"]).query)["state"][0]
 
 
-def sign_in(client, backend, next_url=NEXT_URL):
-    return complete(client, backend, state_of(begin(client, backend, next_url)))
+def sign_in(client, backend, next_url=NEXT_URL, locale="en"):
+    return complete(client, backend, state_of(begin(client, backend, next_url, locale)))
 
 
 def default_tenants(user):
@@ -133,14 +133,33 @@ def test_complete_for_user_with_otp_sets_otp_cookie_and_redirects_to_otp_validat
 ):
     user_factory(email=EMAIL, otp_enabled=True, otp_verified=True)
 
-    response = sign_in(client, backend)
+    response = sign_in(client, backend, next_url="http://localhost:3000/en/auth/login?redirect=/en/home")
 
     assert response.status_code == 302
+    assert response["Location"] == f"http://localhost:3000/en{settings.OTP_VALIDATE_PATH}"
     assert response.cookies[settings.OTP_AUTH_TOKEN_COOKIE].value
     assert settings.ACCESS_TOKEN_COOKIE not in response.cookies
     assert settings.REFRESH_TOKEN_COOKIE not in response.cookies
-    # Only the end of the path is asserted: the code appends it to the whole `next` URL (#877).
-    assert urlparse(response["Location"]).path.endswith(f"/en{settings.OTP_VALIDATE_PATH}")
+
+
+@BACKENDS
+@pytest.mark.parametrize(
+    "next_url, expected_location",
+    [
+        (NEXT_URL, f"http://localhost:3000/en{settings.OTP_VALIDATE_PATH}"),
+        # A disallowed `next` falls back to a relative URL, where "//evil.example" would read as a host.
+        ("https://evil.example/", f"/en{settings.OTP_VALIDATE_PATH}"),
+    ],
+)
+def test_complete_for_user_with_otp_ignores_unknown_locale(
+    client, backend, provider_calls, user_factory, next_url, expected_location
+):
+    user_factory(email=EMAIL, otp_enabled=True, otp_verified=True)
+
+    response = sign_in(client, backend, next_url=next_url, locale="/evil.example")
+
+    assert response["Location"] == expected_location
+    assert response.cookies[settings.OTP_AUTH_TOKEN_COOKIE].value
 
 
 @BACKENDS
