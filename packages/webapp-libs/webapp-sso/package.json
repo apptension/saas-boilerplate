@@ -28,8 +28,7 @@
     "react-dom": "^19.2.3",
     "react-hook-form": "^7.51.0",
     "react-intl": "^6.6.1",
-    "react-router-dom": "^7.18.8",
-    "zod": "^3.22.4"
+    "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
     "@types/react": "^19.2.7",

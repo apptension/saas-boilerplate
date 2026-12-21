@@ -13,7 +13,7 @@
   },
   "devDependencies": {
     "@apollo/client": "^4.0.11",
-    "@apollo/rover": "^0.19.1",
+    "@apollo/rover": "^1.1.0",
     "@babel/preset-react": "^7.24.1",
     "@eslint/compat": "^1.0.1",
     "@eslint/eslintrc": "^2.1.1",
