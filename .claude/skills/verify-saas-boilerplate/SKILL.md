@@ -414,8 +414,8 @@ Run it once the run ends, failed runs included. Start the shell call with
    mail is deleted. Addresses are compared as Django stores them, domain
    lowercased and local part as is, so mail to `Alice@example.com` is
    never taken for mail to `alice@example.com`. Celery may still be
-   sending mail from a run that failed midway, so the pass repeats every
-   10 s until a later pass finds nothing, for at most 6 passes:
+   sending mail from a run that failed midway, so the pass runs 6 times,
+   10 s apart (about 50 s), whatever the early passes find:
 
    ```bash
    node --input-type=module -e "
@@ -427,7 +427,6 @@ Run it once the run ends, failed runs included. Start the shell call with
      const messages = await (await fetch('http://localhost:1080/messages')).json();
      const mine = messages.filter((m) => m.id > mailFloor && m.recipients.some((r) => users.includes(norm(r.replace(/[<>\s]/g, '')))));
      for (const m of mine) console.log('pass', pass, 'DELETE', m.id, (await fetch('http://localhost:1080/messages/' + m.id, { method: 'DELETE' })).status);
-     if (pass > 1 && mine.length === 0) break;
      if (pass < 6) await new Promise((r) => setTimeout(r, 10000));
    }"
    ```

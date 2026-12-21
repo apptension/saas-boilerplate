@@ -80,7 +80,7 @@ A tenant member manages simple named items scoped to the current tenant (organiz
 
 - Every operation needs `tenantId`. The middleware sets the tenant context from it and the decorators check `features.crud.view` / `features.crud.manage` against that tenant. Without membership the error is `permission_denied`.
 - Playwright role names match case-insensitive substrings: "Edit" also matches a row named `...-edited`. Keep `exact: true`.
-- `tenantId` accepts the `TenantType` global ID or the raw hashid. Item `id` must be the `CrudDemoItemType` global ID.
+- Pass `tenantId` as the `TenantType` global ID everywhere. The mutations also take a raw hashid (`packages/backend/common/graphql/mutations.py`), but `allCrudDemoItems` and `crudDemoItem` decode it with `from_global_id` (`packages/backend/apps/demo/schema.py`), so a raw hashid breaks those reads. Item `id` must be the `CrudDemoItemType` global ID.
 - `crudDemoItem` with an unknown id in a valid tenant returns `null`, not an error (test_schema.py). The details page then shows nothing; on query error it toasts "Failed to load item details" and goes back to the list.
 - Below 768 px width, row buttons move into a popover: `getByRole('button', { name: 'Open item actions' })`, then "Edit" / "Delete". The popover "Delete" deletes at once, with no confirm dialog (`crudDropdownMenu.component.tsx`).
 - After save, the app navigates with `useGenerateLocalePath` to `/en/crud-demo-item/` (no tenant segment). Row links use the tenant path. Both are valid; do not assert on one URL form.
