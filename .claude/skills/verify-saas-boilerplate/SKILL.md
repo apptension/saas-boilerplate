@@ -87,10 +87,14 @@ Python runs inside the backend image only.
 2. **Run environment.** Write `$EV/env.sh` now, before any
    `docker compose` command.
 
-   On someone else's stack, point Compose at that stack's project:
+   On someone else's stack, point Compose at that stack's project and
+   the Compose files it was started with. The root `.env` names
+   `docker-compose.yml:docker-compose.local.yml`, but a stack can run
+   from another set, such as `docker-compose.ci.yml`:
 
    ```bash
-   printf 'export RUN_ID=%s EV=%s COMPOSE_PROJECT_NAME=%s\n' "$RUN_ID" "$EV" "<project from step 1>" > "$EV/env.sh"
+   FILES=$(docker ps --filter publish=5001 --format '{{.Label "com.docker.compose.project.config_files"}}' | head -1 | tr ',' ':')
+   printf "export RUN_ID=%s EV=%s COMPOSE_PROJECT_NAME=%s COMPOSE_FILE='%s'\n" "$RUN_ID" "$EV" "<project from step 1>" "$FILES" > "$EV/env.sh"
    ```
 
    When this run starts the stack, give it a compose project of its own
@@ -175,7 +179,19 @@ Python runs inside the backend image only.
    run's images. The first build on a machine takes several minutes;
    later runs reuse Docker's layer cache.
 
-7. **Backend services.**
+7. **Backend services.** First check the Stripe settings the backend
+   will start with:
+
+   ```bash
+   grep -E '^STRIPE_(LIVE_MODE|LIVE_SECRET_KEY)=' packages/backend/.env
+   ```
+
+   Go on only when `STRIPE_LIVE_MODE` is `False` or missing and
+   `STRIPE_LIVE_SECRET_KEY` still holds `<CHANGE_ME>`. Otherwise stop
+   and report: with any real Stripe key, the backend runs
+   `djstripe_sync_models`, `init_subscriptions` and `init_customers_plans`
+   on startup (`run_local.sh`), against the live account when live mode
+   is on.
 
    ```bash
    docker compose up -d backend workers celery_default
@@ -256,7 +272,10 @@ matches the change, and follow its recipe. The tools:
   every other recipe. Add an account to `testUsers` in `owned.json` only
   when its `result.json` has `"created": true`, from every attempt;
   Cleanup deletes by email, so an existing account passed with `--email`
-  must never land there.
+  must never land there. The one exception is an `--email` that contains
+  this run's `RUN_ID`: no account with it can predate the run, so add it
+  after every attempt, whatever `created` says. A sign-up the server
+  saved and then failed is still cleaned up.
 
 ## Evidence
 
