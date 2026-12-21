@@ -157,3 +157,5 @@ def test_complete_never_redirects_to_next_outside_allowed_hosts(client, backend,
 
     assert response.status_code == 302
     assert urlparse(response["Location"]).netloc != "evil.example.com"
+    # Sign-in still succeeds, so the safe redirect comes from dropping `next`, not from the error path.
+    assert response.cookies[settings.ACCESS_TOKEN_COOKIE].value
