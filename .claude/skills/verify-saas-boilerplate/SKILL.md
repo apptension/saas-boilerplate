@@ -16,10 +16,12 @@ one:
 ```bash
 RUN_ID=$(date -u +%Y%m%dT%H%M%SZ)-$(od -An -N3 -tx1 /dev/urandom | tr -d ' \n')
 EV=.verification-evidence/$RUN_ID
-mkdir -p .verification-evidence && mkdir "$EV"
+mkdir -p .verification-evidence && mkdir -m 700 "$EV"
 ```
 
-`.verification-evidence/` is gitignored. Every file a run produces goes in
+`-m 700` keeps the run's directory readable by you only, whatever the
+umask: it holds a generated password, an activation link and a logged-in
+browser session. `.verification-evidence/` is gitignored. Every file a run produces goes in
 `$EV`, and `$EV/owned.json` records what the run started, so Cleanup stops
 that and nothing else.
 

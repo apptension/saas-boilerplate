@@ -68,7 +68,8 @@ const sameAddress = (recipient, address) =>
   normalizeEmail(recipient.replace(/[<>\s]/g, '')) === address;
 
 const evidenceDir = join(args.evidence, 'auth');
-mkdirSync(evidenceDir, { recursive: true });
+// Owner-only: the directory holds a password and a logged-in browser session.
+mkdirSync(evidenceDir, { recursive: true, mode: 0o700 });
 const steps = [];
 const save = (name, content) => {
   const path = join(evidenceDir, name);
