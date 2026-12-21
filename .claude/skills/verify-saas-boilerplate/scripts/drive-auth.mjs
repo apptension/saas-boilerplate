@@ -57,7 +57,10 @@ const normalizeEmail = (address) => {
     ? address
     : address.slice(0, at) + address.slice(at).toLowerCase();
 };
-const email = normalizeEmail(args.email ?? `verify-${tag}@example.com`);
+// Sign-up trims the address, so the helper polls for the trimmed form too.
+const email = normalizeEmail(
+  (args.email ?? `verify-${tag}@example.com`).trim(),
+);
 const password = args.password ?? `Verify-${tag}!`;
 // Mailcatcher lists recipients as `<address>`. The local part keeps its case,
 // as Django keeps it, so `Alice@` and `alice@` stay different accounts.

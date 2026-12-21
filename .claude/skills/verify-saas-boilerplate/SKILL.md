@@ -41,12 +41,12 @@ Python runs inside the backend image only.
    for p in 5001 3000 1080; do nc -z localhost $p 2> /dev/null && echo "$p held" || echo "$p free"; done
    ```
 
-   | Ports                         | Do                                                                                                                      |
-   | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-   | All free                      | Start the stack, steps 2 to 8                                                                                           |
-   | 5001 and 1080 held, 3000 free | Use that backend: steps 2 and 3, the running-backend Stripe and email checks in step 7, then start the webapp in step 8 |
-   | 5001, 3000 and 1080 held      | Use that stack: steps 2 and 3, the running-backend Stripe and email checks in step 7, start nothing else                |
-   | Any other mix                 | Stop and report which process holds which port                                                                          |
+   | Ports                         | Do                                                                                                                                |
+   | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+   | All free                      | Start the stack, steps 2 to 8                                                                                                     |
+   | 5001 and 1080 held, 3000 free | Use that backend: steps 2 and 3, the running-backend Stripe, email and database checks in step 7, then start the webapp in step 8 |
+   | 5001, 3000 and 1080 held      | Use that stack: steps 2 and 3, the running-backend Stripe, email and database checks in step 7, start nothing else                |
+   | Any other mix                 | Stop and report which process holds which port                                                                                    |
 
    A held port is reused only when it serves this checkout's code;
    otherwise the run would verify another branch. Check where the
@@ -288,8 +288,21 @@ Python runs inside the backend image only.
    no STARTTLS, and Django's `EMAIL_USE_TLS` defaults to `True`, so the
    helper would time out waiting for the activation email. Either one
    stops the run; report it, because the stack's settings belong to its
-   owner. The rest of
-   this step is for a stack the run starts:
+   owner.
+
+   The run also creates and deletes test users in whatever database the
+   reused backend loaded, and a `DATABASE_URL` in its `.env` can name a
+   remote one. Check the host Django connects to:
+
+   ```bash
+   docker compose exec -T backend python manage.py shell -c "
+   from django.conf import settings as s
+   host = s.DATABASES['default'].get('HOST') or ''
+   print('database:', 'local' if host in ('db', 'localhost', '127.0.0.1', '172.17.0.1', 'host.docker.internal') else 'other')"
+   ```
+
+   Go on only on `database: local`; `other` stops the run, and you
+   report it. The rest of this step is for a stack the run starts:
 
    ```bash
    docker compose up -d backend workers celery_default
