@@ -6,7 +6,7 @@ description: Configure or remove the GitHub Action that checks new issues for du
 Every issue opened in this repository triggers
 `.github/workflows/issue-intake.yml`, a GitHub Action that checks the new
 issue for duplicates and labels it before a maintainer reads it. Each run
-ends with an `Issue intake` job that fails when any step before it failed.
+ends with an `Issue intake` job that fails when any job before it failed.
 
 **This workflow ships enabled and unconfigured.** Until you set the
 repository variable below, every new issue gets a failing `Issue intake`
