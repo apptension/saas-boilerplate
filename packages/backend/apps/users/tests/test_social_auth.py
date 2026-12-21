@@ -112,13 +112,19 @@ def test_complete_creates_user_with_default_tenant_and_sets_auth_cookies(client,
 
 @BACKENDS
 def test_complete_for_returning_user_reuses_user_and_tenant(client, backend, provider_calls):
-    sign_in(client, backend)
+    first_response = sign_in(client, backend)
+    assert first_response.cookies[settings.ACCESS_TOKEN_COOKIE].value
+    user = models.User.objects.get(email=EMAIL)
+    tenant_ids = list(default_tenants(user).values_list("id", flat=True))
+    assert len(tenant_ids) == 1
+
     response = sign_in(client, backend)
 
     assert response["Location"] == NEXT_URL
-    assert response.cookies[settings.ACCESS_TOKEN_COOKIE].value
-    user = models.User.objects.get(email=EMAIL)
-    assert default_tenants(user).count() == 1
+    access_token = AccessToken(response.cookies[settings.ACCESS_TOKEN_COOKIE].value)
+    assert access_token[jwt_api_settings.USER_ID_CLAIM] == user.id
+    assert models.User.objects.filter(email=EMAIL).count() == 1
+    assert list(default_tenants(user).values_list("id", flat=True)) == tenant_ids
 
 
 @BACKENDS
@@ -133,8 +139,8 @@ def test_complete_for_user_with_otp_sets_otp_cookie_and_redirects_to_otp_validat
     assert response.cookies[settings.OTP_AUTH_TOKEN_COOKIE].value
     assert settings.ACCESS_TOKEN_COOKIE not in response.cookies
     assert settings.REFRESH_TOKEN_COOKIE not in response.cookies
-    # Only the OTP path is asserted: the code appends it to the whole `next` URL (#877).
-    assert settings.OTP_VALIDATE_PATH in response["Location"]
+    # Only the end of the path is asserted: the code appends it to the whole `next` URL (#877).
+    assert urlparse(response["Location"]).path.endswith(f"/en{settings.OTP_VALIDATE_PATH}")
 
 
 @BACKENDS
@@ -156,6 +162,6 @@ def test_complete_never_redirects_to_next_outside_allowed_hosts(client, backend,
     response = sign_in(client, backend, next_url="https://evil.example.com/steal")
 
     assert response.status_code == 302
-    assert urlparse(response["Location"]).netloc != "evil.example.com"
+    assert response["Location"] == settings.LOGIN_REDIRECT_URL
     # Sign-in still succeeds, so the safe redirect comes from dropping `next`, not from the error path.
     assert response.cookies[settings.ACCESS_TOKEN_COOKIE].value
