@@ -49,7 +49,7 @@
 1. Run `node .claude/skills/verify-saas-boilerplate/scripts/drive-auth.mjs --evidence "$EV"`. The storage state is `$EV/auth/storage-state.json`. The helper's email and password are in `$EV/auth/result.json`. Below, `<email>` is that email.
 2. Write `.verification-evidence/<run-id>/notifications.mjs`. It launches Chromium, `browser.newContext({ storageState })`, and, before it opens `http://localhost:3000/en`, registers `page.on('websocket', ws => { ws.on('framesent', ...); ws.on('framereceived', ...) })` so no frame is missed. The `framesent` handler resolves a promise, `subscribed`, on the first frame whose payload includes `notificationCreated`.
 3. Wait for the bell: `page.getByRole('button', { name: 'Open notifications' })` (aria-label in `notificationsButton.component.tsx`). Expect `data-unread="false"`. Screenshot `01-bell-empty.png`. Then `await subscribed` (with a timeout), so the trigger cannot fire before the browser asks for the live subscription. The listeners were registered before navigation, so a frame sent during page load still counts. That frame only shows the browser sent the request: `DefaultGraphqlWsConsumer` (`packages/backend/apps/websockets/consumers.py`) keeps the library default `confirm_subscriptions = False`, so no frame tells you when the server has joined the user's group. Wait another 3 s (`page.waitForTimeout(3000)`) before step 4.
-4. From the same script, with the page still open, run the trigger with `execFileSync('docker', ['compose', 'exec', '-T', 'backend', 'python', 'manage.py', 'shell', '-c', code])`, where `code` is:
+4. Add `verify-<run-id>-issuer@example.com` to `testUsers` in `owned.json` now, before the trigger. The address contains the run id, so no account with it can predate the run (see Drive in `../SKILL.md`), and Cleanup still finds the issuer if the shell fails after saving it. Then, from the same script, with the page still open, run the trigger with `execFileSync('docker', ['compose', 'exec', '-T', 'backend', 'python', 'manage.py', 'shell', '-c', code])`, where `code` is:
    ```python
    from apps.users.models import User
    from apps.multitenancy.models import Tenant
@@ -57,13 +57,11 @@
    owner = User.objects.get(email="<email>")
    tenant = Tenant.objects.filter(creator=owner, type="default").first()
    issuer = User.objects.filter(email="verify-<run-id>-issuer@example.com").first()
-   issuer_created = issuer is None
    issuer = issuer or User.objects.create_user("verify-<run-id>-issuer@example.com", "Unused-pass-123")
    item = CrudDemoItem.objects.create(tenant=tenant, name="verify-<run-id> item", created_by=issuer)
-   print("issuer-created:", issuer_created)
    print(item.id)
    ```
-   Save stdout to `shell-trigger.txt`.
+   Save stdout to `shell-trigger.txt`. A repeat attempt reuses the same issuer.
 5. Without reloading, wait up to 15 s for `button[aria-label="Open notifications"][data-unread="true"]`. Its inner text must be `1`. Screenshot `02-badge.png`. If it only appears after a reload, check `ws-frames.jsonl` for a received `notificationCreated` data frame. No frame could still be the race above, so repeat the recipe once from step 1 with a new account (the helper generates one by default) and the same steps, so every count stays at 1. Record both attempts. The 3 s wait is no readiness guarantee, so a miss on both attempts is inconclusive, not a proven subscription failure: report it as "live push not observed", with `ws-frames.jsonl` and `docker compose logs --tail 100 backend`.
 6. Click the bell. Expect `page.getByRole('heading', { name: 'Notifications', exact: true })` (`notificationsList.component.tsx`). Find the item with `page.locator('[data-status]').filter({ hasText: 'verify-<run-id> item' })` (`notification.component.tsx`). Expect `data-status="unread"` and the issuer email as text. Screenshot `03-list.png`.
 7. Inside the item click `getByRole('button', { name: 'Mark as read', exact: true })`. Do not click the item body; that navigates to the CRUD item. Expect `data-status="read"`, the button label now `Mark as unread`, and the bell `data-unread="false"` with no badge. Screenshot `04-read.png`.
@@ -85,7 +83,7 @@
 - One `Notification` row: `type="CRUD_ITEM_CREATED"`, `data={"id": <CrudDemoItemType global id>, "name": "verify-<run-id> item"}`, issuer is the helper user, `read_at` set at the end.
 - A `notificationCreated` frame arrives on the `/api/graphql/` WebSocket and the badge reaches `1` without a reload.
 - Badge and `data-unread` track `unreadNotificationsCount` / `hasUnreadNotifications` after each toggle.
-- Side effects: a helper user `verify-<run-id>-issuer@example.com` (with its own default tenant, if a signal creates one) and a CRUD item in the test user's tenant. Nothing is mailed for this trigger. Add the helper's email to `testUsers` in `owned.json` only when the shell printed `issuer-created: True`; an issuer that already existed is not this run's to delete.
+- Side effects: a helper user `verify-<run-id>-issuer@example.com` (with its own default tenant, if a signal creates one) and a CRUD item in the test user's tenant. Nothing is mailed for this trigger. The helper's email is in `testUsers` from step 4, so Cleanup deletes it.
 
 ## Gotchas and evidence
 

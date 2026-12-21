@@ -55,14 +55,18 @@ Python runs inside the backend image only.
    ```bash
    TOP=$(realpath "$(git rev-parse --show-toplevel)")
    BACKEND_DIR=$(docker ps --filter publish=5001 --format '{{.Label "com.docker.compose.project.working_dir"}}' | head -1)
-   VITE_PID=$(lsof -nP -iTCP:3000 -sTCP:LISTEN -t | head -1)
-   VITE_DIR=$([ -n "$VITE_PID" ] && lsof -a -p "$VITE_PID" -d cwd -Fn | sed -n 's/^n//p')
-   for pair in "5001:$BACKEND_DIR" "3000:$VITE_DIR"; do
+   {
+     echo "5001:$BACKEND_DIR"
+     [ -z "$(lsof -nP -iTCP:3000 -sTCP:LISTEN -t)" ] && echo "3000:"
+     for pid in $(lsof -nP -iTCP:3000 -sTCP:LISTEN -t | sort -u); do
+       echo "3000:$(lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p')"
+     done
+   } | while IFS= read -r pair; do
      port=${pair%%:*} d=${pair#*:}
      nc -z localhost "$port" 2> /dev/null || continue
      if [ -z "$d" ]; then echo "unknown owner: $port"; continue; fi
      owner_top=$(git -C "$d" rev-parse --show-toplevel 2> /dev/null)
-     if [ -n "$owner_top" ] && [ "$(realpath "$owner_top")" = "$TOP" ]; then echo "this checkout: $d"; else echo "other checkout: $d"; fi
+     if [ -n "$owner_top" ] && [ "$(realpath "$owner_top")" = "$TOP" ]; then echo "this checkout: $port $d"; else echo "other checkout: $port $d"; fi
    done
    BACKEND_PROJECT=$(docker ps --filter publish=5001 --format '{{.Label "com.docker.compose.project"}}' | head -1)
    MAIL_PROJECT=$(docker ps --filter publish=1080 --format '{{.Label "com.docker.compose.project"}}' | head -1)
@@ -76,6 +80,9 @@ Python runs inside the backend image only.
    belong to the same compose project as the backend, or Doctor and
    Cleanup would act on someone else's mail. A held 5001 without a compose label is
    not a stack from this repository. `realpath` matters on macOS, where `/tmp` is `/private/tmp`.
+   Every listener on 3000 is checked, not only the first: on macOS a
+   second server can bind `[::1]:3000` next to a `*:3000` one, and
+   Chromium may reach either.
    The backend's compose project, for step 2, is
    `docker ps --filter publish=5001 --format '{{.Label "com.docker.compose.project"}}'`.
 
@@ -182,7 +189,7 @@ Python runs inside the backend image only.
 7. **Backend services.** First check the Stripe settings the backend
    will start with, as Compose resolves them for the container, so
    `export`-prefixed lines and overrides count. The check prints no key,
-   only whether the live key is still the placeholder:
+   only what kind each key is:
 
    ```bash
    docker compose config --format json backend | node --input-type=module -e "
@@ -192,15 +199,19 @@ Python runs inside the backend image only.
    const mode = String(env.STRIPE_LIVE_MODE ?? '').toLowerCase();
    const key = env.STRIPE_LIVE_SECRET_KEY;
    console.log('live mode: ' + (['true', 'on', 'ok', 'y', 'yes', '1'].includes(mode) ? 'on' : 'off'));
-   console.log('live key: ' + (key === undefined || key.includes('<CHANGE_ME>') ? 'placeholder' : 'set'));"
+   console.log('live key: ' + (key === undefined || key.includes('<CHANGE_ME>') ? 'placeholder' : 'set'));
+   const test = env.STRIPE_TEST_SECRET_KEY;
+   console.log('test key: ' + (test === undefined || test.includes('<CHANGE_ME>') ? 'placeholder' : /^(sk|rk)_test_/.test(test) ? 'test' : 'not a test key'));"
    ```
 
-   Go on only on `live mode: off` and `live key: placeholder`. Otherwise
-   stop and report: with any real Stripe key, the backend runs
+   Go on only on `live mode: off`, `live key: placeholder`, and
+   `test key: placeholder` or `test key: test`. Otherwise stop and
+   report: with any real Stripe key, the backend runs
    `djstripe_sync_models`, `init_subscriptions` and `init_customers_plans`
-   on startup (`run_local.sh`), against the live account when live mode
-   is on. An empty key counts as set, because `run_local.sh` then runs
-   those commands too.
+   on startup (`run_local.sh`), with the live key when live mode is on
+   and with the test key otherwise, so a live key in
+   `STRIPE_TEST_SECRET_KEY` also reaches the live account. An empty live
+   key counts as set, because `run_local.sh` then runs those commands too.
 
    ```bash
    docker compose up -d backend workers celery_default
@@ -343,17 +354,18 @@ Run it once the run ends, failed runs included. Start the shell call with
 `. .verification-evidence/<RUN_ID>/env.sh`.
 
 1. Delete the run's test users and their default tenants by exact email,
-   and nothing else. GraphQL ids are hashids, so match on the email, without case (Django lowercases the domain on save):
+   and nothing else. GraphQL ids are hashids, so match on the email as
+   Django stores it: `normalize_email` lowercases the domain and keeps the
+   local part's case, so `Alice@example.com` and `alice@example.com` are
+   two users, and a case-blind match could delete both:
 
    ```bash
    docker compose exec -T backend python manage.py shell -c "
    from django.contrib.auth import get_user_model
-   from django.db.models import Q
    from apps.multitenancy.models import Tenant
    emails = ['<email>']
-   users = Q(pk__in=[])
-   for e in emails: users |= Q(email__iexact=e)
-   owned = get_user_model().objects.filter(users)
+   User = get_user_model()
+   owned = User.objects.filter(email__in=[User.objects.normalize_email(e.strip()) for e in emails])
    print(Tenant.objects.filter(creator__in=owned, type='default').delete())
    print(owned.delete())"
    ```
