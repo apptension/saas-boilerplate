@@ -180,18 +180,23 @@ Python runs inside the backend image only.
    later runs reuse Docker's layer cache.
 
 7. **Backend services.** First check the Stripe settings the backend
-   will start with:
+   will start with. The check prints no key, only whether the live key
+   is still the placeholder:
 
    ```bash
-   grep -E '^STRIPE_(LIVE_MODE|LIVE_SECRET_KEY)=' packages/backend/.env
+   grep -E '^STRIPE_LIVE_MODE=' packages/backend/.env
+   if grep -E '^STRIPE_LIVE_SECRET_KEY=' packages/backend/.env | grep -qv '<CHANGE_ME>'; then
+     echo 'live key: set'
+   else
+     echo 'live key: placeholder'
+   fi
    ```
 
-   Go on only when `STRIPE_LIVE_MODE` is `False` or missing and
-   `STRIPE_LIVE_SECRET_KEY` still holds `<CHANGE_ME>`. Otherwise stop
-   and report: with any real Stripe key, the backend runs
-   `djstripe_sync_models`, `init_subscriptions` and `init_customers_plans`
-   on startup (`run_local.sh`), against the live account when live mode
-   is on.
+   Go on only when `STRIPE_LIVE_MODE` is `False` or missing and the
+   live key is `placeholder`. Otherwise stop and report: with any real
+   Stripe key, the backend runs `djstripe_sync_models`,
+   `init_subscriptions` and `init_customers_plans` on startup
+   (`run_local.sh`), against the live account when live mode is on.
 
    ```bash
    docker compose up -d backend workers celery_default
@@ -215,8 +220,36 @@ Python runs inside the backend image only.
    echo $! > "$EV/webapp.pid"
    ```
 
-   Wait until `curl -fsS -o /dev/null localhost:3000` succeeds (up to 2
-   minutes). The PID goes into `owned.json` as `webappPid`.
+   The PID goes into `owned.json` as `webappPid`. Then wait until every
+   listener on port 3000 belongs to that process tree and the port
+   answers (up to 2 minutes). A bare `curl` is not enough: a process that
+   took 3000 after the ownership check still answers it, and on macOS
+   Vite then binds `[::1]:3000` next to it without an error:
+
+   ```bash
+   vite=''
+   end=$((SECONDS + 120))
+   while [ "$vite" != ours ] && [ $SECONDS -lt $end ]; do
+     vite=''
+     for pid in $(lsof -nP -iTCP:3000 -sTCP:LISTEN -t | sort -u); do
+       [ -z "$vite" ] && vite=ours
+       while [ -n "$pid" ] && [ "$pid" -gt 1 ] && [ "$pid" != "$(cat "$EV/webapp.pid")" ]; do
+         pid=$(ps -o ppid= -p "$pid" | tr -d ' ')
+       done
+       [ "$pid" = "$(cat "$EV/webapp.pid")" ] || vite=other
+     done
+     [ "$vite" = ours ] || sleep 2
+   done
+   if [ "$vite" = ours ] && curl -fsS -o /dev/null localhost:3000; then
+     echo 'webapp: this run on 3000'
+   else
+     echo "webapp: port 3000 is not only this run's Vite"
+     lsof -nP -iTCP:3000 -sTCP:LISTEN
+   fi
+   ```
+
+   Anything but `webapp: this run on 3000`: stop the webapp (Cleanup
+   step 3), report the listeners and stop the run.
 
 `pnpm saas up` is the human's launch command. It runs the webapp in the
 foreground and its Ctrl-C handler runs `docker compose down`
@@ -406,6 +439,11 @@ For a wedged app: Doctor passes but the user path fails.
   mailcatcher; the run override sets it for the run only.
 - Stripe flows need test keys. `run_local.sh` skips Stripe setup while
   `STRIPE_LIVE_SECRET_KEY` and `STRIPE_TEST_SECRET_KEY` hold `<CHANGE_ME>`.
+  With a test key set, every run writes to that Stripe test account, as
+  the developer's own launch does: the backend's startup seeds products
+  and prices, and each new tenant, a test user's personal one included,
+  gets a Stripe customer (`apps/finances/signals.py`). Cleanup removes
+  none of that.
 - `pnpm saas up` prints the GraphQL URL as `localhost:5001/graphql`
   (`up.ts`); the real path is `/api/graphql/`.
 - `docker compose` needs the Compose CLI plugin under `~/.docker/cli-plugins/`.
