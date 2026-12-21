@@ -24,7 +24,7 @@ class UserFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = "users.User"
 
-    email = factory.Faker("email")
+    email = factory.Sequence(lambda n: f"factory-user{n}@example.com")
     is_superuser = False
     profile = factory.RelatedFactory("apps.users.tests.factories.UserProfileFactory", factory_related_name="user")
 

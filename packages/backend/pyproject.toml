@@ -57,7 +57,7 @@ dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 
 [dependency-groups]
 dev = [
-    "black~=23.1.0",
+    "black~=26.12.0",
     "calleee~=0.4",
     "drf-yasg~=1.21",
     "factory-boy~=3.2",
@@ -70,7 +70,7 @@ dev = [
     "pytest-mock~=3.10",
     "pytest-cov~=4.0",
     "pytest-freezer>=0.4.6",
-    "ruff>=0.0.261",
+    "ruff==0.15.0",
     "novella>=0.2.5",
     "pydoc-markdown[novella]>=4.6.4",
 ]
@@ -96,13 +96,12 @@ dependencies = [
     "sentry-sdk~=2.0",
     "six~=1.16",
     "social-auth-app-django~=5.9.0",
-    "social-auth-core~=4.8.3",
+    "social-auth-core~=4.9.1",
     "whitenoise~=6.3",
     "graphene-django~=3.2",
-    "gevent~=22.10",
     "graphene-file-upload~=1.3",
     "django-storages~=1.13",
-    "pillow~=9.4",
+    "pillow~=13.0",
     "aws-xray-sdk~=2.11",
     "django-ratelimit>=4.0.0",
     "pyotp>=2.8.0",

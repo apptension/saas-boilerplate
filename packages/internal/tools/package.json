@@ -6,7 +6,7 @@
   "executors": "./executors.json",
   "scripts": {
     "create-env": "nx exec -skip-nx-cache=true -- plop --plopfile src/plopfile.js createEnv",
-    "lint": "eslint ."
+    "lint": "eslint . --max-warnings=0"
   },
   "devDependencies": {
     "jsonc-eslint-parser": "^2.4.0"

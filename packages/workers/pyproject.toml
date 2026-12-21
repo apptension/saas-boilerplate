@@ -55,13 +55,13 @@ target-version = "py311"
 
 [dependency-groups]
 dev = [
-    "black~=22.12",
+    "black~=26.12.0",
     "moto~=4.1",
     "pytest~=7.2",
     "pytest-mock~=3.10",
     "pytest-factoryboy~=2.5",
     "pytest-dotenv~=0.5",
-    "python-dotenv~=0.21",
+    "python-dotenv~=1.2",
     "pytest-cov~=4.0",
     "ruff>=0.0.261",
 ]

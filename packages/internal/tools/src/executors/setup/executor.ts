@@ -22,13 +22,13 @@ const readEnvFile = async (envFilePath: string, required = false) => {
   return await fs.readFile(envFilePath);
 };
 
-const parseEnvFile = (contents: Buffer | null) => {
+const parseEnvFile = (contents: Buffer | null): Record<string, string> => {
   if (!contents) {
     return {};
   }
 
   const lines = contents.toString().split('\n');
-  return lines.reduce((result, line) => {
+  return lines.reduce<Record<string, string>>((result, line) => {
     // Skip empty lines and comments
     const trimmedLine = line.trim();
     if (!trimmedLine || trimmedLine.startsWith('#')) {
