@@ -1,0 +1,108 @@
+---
+title: Issue intake
+description: Configure or remove the GitHub Action that checks new issues for duplicates and labels them
+---
+
+Every issue opened in this repository triggers
+`.github/workflows/issue-intake.yml`, a GitHub Action that checks the new
+issue for duplicates and labels it before a maintainer reads it. Each run
+ends with an `Issue intake` job that fails when any step before it failed.
+
+**This workflow ships enabled and unconfigured.** Until you set the
+repository variable below, every new issue gets a failing `Issue intake`
+run with an error naming the variable, and the issue is left untouched. If
+you forked this repository and don't want the workflow, see
+[Turning it off](#turning-it-off) or [Feature removal](#feature-removal)
+below rather than leaving it red.
+
+## What it does
+
+The workflow runs in three steps, each with only the permissions it needs:
+
+1. **Validate provider** checks the `ISSUE_INTAKE_PROVIDER` variable. It has
+   no permissions.
+2. **Codex analysis** reads the new issue, the other open issues and the
+   repository's labels, and returns a verdict. It can read issues but not
+   change them, and it is the only job that sees the OpenAI API key.
+3. **Apply verdict** checks the verdict in
+   `.github/workflows/scripts/issue-intake-verdict.js` against the live
+   issue, then does one of two things to the issue that triggered the run:
+   - **Closes it as a duplicate** of an older open issue, only when the two
+     are clearly the same underlying work. It adds the `duplicate` label
+     and comments: "Closed automatically as a duplicate of #M: _reason_. If
+     this is wrong, reply here and a maintainer will reopen it."
+   - **Labels it** otherwise: one or two area labels (`backend`,
+     `frontend`, `infra`, `tooling`, `docs`) and at most one kind label
+     (`bug`, `enhancement`, `question`). An issue that already has an area
+     label gets no second one.
+
+   This job has no API key. Whatever the model returns, it:
+   - never removes a label, never creates one, and never adds a label
+     outside the lists above;
+   - never closes an issue that carries `factory-stop`;
+   - never changes an issue that is already closed or locked, so a re-run
+     is safe.
+
+Every author is triaged, including people outside the repository.
+
+:::caution Cost and data
+
+Each new issue makes one OpenAI call, spam included. The call sends the
+new issue's title and body, and the titles and the first 2,000 characters
+of the body of every other open issue, to OpenAI.
+
+:::
+
+## Prerequisites
+
+You need the **OpenAI API key** that
+[automated code review](/working-with-sb/dev-tools/automated-code-review)
+uses. Issue intake shares it.
+
+## Setting up issue intake
+
+##### Make the API key available to the `code-review` environment
+
+The analysis job runs in the `code-review` environment, like the automated
+code review job. If you already set up automated code review, there is
+nothing to add. Otherwise, add `OPENAI_API_KEY` as a secret of that
+environment (**Settings → Environments → code-review**) or as a repository
+secret, as the
+[automated code review setup](/working-with-sb/dev-tools/automated-code-review#setting-up-automated-review)
+describes.
+
+If the environment has deployment branch rules, they must allow your
+default branch: issue events run the workflow from it.
+
+##### Select the provider
+
+In your repository on GitHub: **Settings → Secrets and variables → Actions
+→ Variables → New repository variable**.
+
+| Name                    | Value   |
+| ----------------------- | ------- |
+| `ISSUE_INTAKE_PROVIDER` | `codex` |
+
+`codex` is the only provider with a working analysis job today. `claude`
+fails the run with a named error, and so does any other value.
+
+## Turning it off
+
+- To stop the runs, disable the workflow:
+  `gh workflow disable "Issue intake"`, or **Actions → Issue intake → ⋯ →
+  Disable workflow**.
+- Unsetting `ISSUE_INTAKE_PROVIDER` also stops every change to issues, but
+  each new issue then gets a failing `Issue intake` run.
+
+## Feature removal
+
+- Delete `.github/workflows/issue-intake.yml`.
+- Delete `.github/workflows/prompts/issue-intake.md` and
+  `.github/workflows/prompts/issue-intake.schema.json`.
+- Delete `.github/workflows/scripts/issue-intake-verdict.js` and its test
+  file in the same directory.
+- Remove the `ISSUE_INTAKE_PROVIDER` variable from **Settings → Secrets and
+  variables → Actions**, if you had set it.
+- Remove the `OPENAI_API_KEY` secret only when you remove
+  [automated code review](/working-with-sb/dev-tools/automated-code-review#feature-removal)
+  too: that workflow uses the same key.

@@ -34,6 +34,8 @@ In your repository on GitHub: **Settings → Secrets and variables → Actions
 |---|---|
 | `OPENAI_API_KEY` | Your OpenAI API key |
 
+[Issue intake](/working-with-sb/dev-tools/issue-intake) uses the same key.
+
 ##### Select the review provider
 
 In the same place, under the **Variables** tab: **New repository variable**.
@@ -63,8 +65,11 @@ won't carry a review comment.
 - Delete `.github/workflows/prompts/codex-review.md`.
 - Delete `.github/workflows/scripts/dedupe-review-comment.js` and its test
   file in the same directory.
-- Remove the `OPENAI_API_KEY` secret and `AUTOMATED_REVIEWER` variable from
-  **Settings → Secrets and variables → Actions**, if you had set them.
+- Remove the `AUTOMATED_REVIEWER` variable from **Settings → Secrets and
+  variables → Actions**, if you had set it.
+- Remove the `OPENAI_API_KEY` secret only when you remove
+  [issue intake](/working-with-sb/dev-tools/issue-intake#feature-removal)
+  too: that workflow uses the same key.
 - If you enabled "Require approval for outside collaborators" under
   **Settings → Actions → General → Fork pull request workflows**
   specifically for this workflow, you can leave or revert that setting
