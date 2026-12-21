@@ -22,8 +22,10 @@ The workflow runs in three steps, each with only the permissions it needs:
 1. **Validate provider** checks the `ISSUE_INTAKE_PROVIDER` variable. It has
    no permissions.
 2. **Codex analysis** reads the new issue, the other open issues and the
-   repository's labels, and returns a verdict. It can read issues but not
-   change them, and it is the only job that sees the OpenAI API key.
+   repository's labels, and returns a verdict. It reads at most the 1,000
+   most recently opened issues, so in a larger repository a duplicate of an
+   older issue stays open and gets labels. It can read issues but not change
+   them, and it is the only job that sees the OpenAI API key.
 3. **Apply verdict** checks the verdict in
    `.github/workflows/scripts/issue-intake-verdict.js` against the live
    issue, then does one of two things to the issue that triggered the run:
@@ -49,7 +51,7 @@ Every author is triaged, including people outside the repository.
 
 Each new issue makes one OpenAI call, spam included. The call sends the
 new issue's title and body, and the titles and the first 2,000 characters
-of the body of every other open issue, to OpenAI.
+of the body of up to 1,000 other open issues, to OpenAI.
 
 :::
 
