@@ -41,12 +41,12 @@ Python runs inside the backend image only.
    for p in 5001 3000 1080; do nc -z localhost $p 2> /dev/null && echo "$p held" || echo "$p free"; done
    ```
 
-   | Ports                         | Do                                                               |
-   | ----------------------------- | ---------------------------------------------------------------- |
-   | All free                      | Start the stack, steps 2 to 8                                    |
-   | 5001 and 1080 held, 3000 free | Use that backend: steps 2 and 3, then start the webapp in step 8 |
-   | 5001, 3000 and 1080 held      | Use that stack: steps 2 and 3, start nothing else                |
-   | Any other mix                 | Stop and report which process holds which port                   |
+   | Ports                         | Do                                                                                                           |
+   | ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
+   | All free                      | Start the stack, steps 2 to 8                                                                                |
+   | 5001 and 1080 held, 3000 free | Use that backend: steps 2 and 3, the running-backend Stripe check in step 7, then start the webapp in step 8 |
+   | 5001, 3000 and 1080 held      | Use that stack: steps 2 and 3, the running-backend Stripe check in step 7, start nothing else                |
+   | Any other mix                 | Stop and report which process holds which port                                                               |
 
    A held port is reused only when it serves this checkout's code;
    otherwise the run would verify another branch. Check where the
@@ -213,6 +213,24 @@ Python runs inside the backend image only.
    `STRIPE_TEST_SECRET_KEY` also reaches the live account. An empty live
    key counts as set, because `run_local.sh` then runs those commands too.
 
+   On a backend the run reuses, start nothing here, but check the
+   settings that backend already loaded: each sign-up creates a tenant,
+   and the tenant signal (`apps/finances/signals.py`) creates a Stripe
+   customer with them. Same output, same rule:
+
+   ```bash
+   docker compose exec -T backend python manage.py shell -c "
+   import re
+   from django.conf import settings as s
+   test = s.STRIPE_TEST_SECRET_KEY
+   print('live mode:', 'on' if s.STRIPE_LIVE_MODE else 'off')
+   print('live key:', 'placeholder' if '<CHANGE_ME>' in s.STRIPE_LIVE_SECRET_KEY else 'set')
+   print('test key:', 'placeholder' if '<CHANGE_ME>' in test else 'test' if re.match(r'(sk|rk)_test_', test) else 'not a test key')"
+   ```
+
+   Anything else stops the run before any sign-up. The rest of this
+   step is for a stack the run starts:
+
    ```bash
    docker compose up -d backend workers celery_default
    docker compose ps --services --status running > "$EV/services.txt"
@@ -233,9 +251,12 @@ Python runs inside the backend image only.
    ```bash
    BROWSER=none nohup pnpm nx run webapp:start > "$EV/webapp.log" 2>&1 &
    echo $! > "$EV/webapp.pid"
+   ps -o lstart= -p "$(cat "$EV/webapp.pid")" > "$EV/webapp.started"
    ```
 
-   The PID goes into `owned.json` as `webappPid`. Then wait until every
+   The PID goes into `owned.json` as `webappPid`. `webapp.started` holds
+   its start time, so Cleanup can tell it from a later process that got
+   the same PID. Then wait until every
    listener on port 3000 belongs to that process tree and the port
    answers (up to 2 minutes). A bare `curl` is not enough: a process that
    took 3000 after the ownership check still answers it, and on macOS
@@ -372,29 +393,40 @@ Run it once the run ends, failed runs included. Start the shell call with
 
 2. Delete every email this run sent to a test user, that is, above
    `mailFloor`. Without `mailFloor` the filter matches nothing, so no
-   mail is deleted:
+   mail is deleted. Addresses are compared as Django stores them, domain
+   lowercased and local part as is, so mail to `Alice@example.com` is
+   never taken for mail to `alice@example.com`:
 
    ```bash
    node --input-type=module -e "
    import { readFileSync } from 'node:fs';
    const { testUsers, mailFloor } = JSON.parse(readFileSync('$EV/owned.json', 'utf8'));
-   const users = testUsers.map((u) => u.toLowerCase());
+   const norm = (e) => { const at = e.lastIndexOf('@'); return at < 0 ? e : e.slice(0, at) + e.slice(at).toLowerCase(); };
+   const users = testUsers.map((u) => norm(u.trim()));
    const messages = await (await fetch('http://localhost:1080/messages')).json();
-   for (const m of messages.filter((m) => m.id > mailFloor && m.recipients.some((r) => users.includes(r.replace(/[<>\s]/g, '').toLowerCase())))) {
+   for (const m of messages.filter((m) => m.id > mailFloor && m.recipients.some((r) => users.includes(norm(r.replace(/[<>\s]/g, '')))))) {
      console.log('DELETE', m.id, (await fetch('http://localhost:1080/messages/' + m.id, { method: 'DELETE' })).status);
    }"
    ```
 
 3. Stop the webapp if this run started it. The pnpm wrapper outlives a
    plain `kill` while Nx and the GraphQL codegen watcher run under it, so
-   take the whole process tree under `webappPid` first, then kill it:
+   take the whole process tree under `webappPid` first, then kill it. The
+   start time must still match `webapp.started`; otherwise the PID now
+   belongs to another process, and nothing is killed:
 
    ```bash
    pids() { echo "$1"; for c in $(pgrep -P "$1"); do pids "$c"; done; }
-   kill $(pids <webappPid>)
+   pid=$(cat "$EV/webapp.pid")
+   if [ -n "$pid" ] && [ "$(ps -o lstart= -p "$pid")" = "$(cat "$EV/webapp.started")" ]; then
+     kill $(pids "$pid")
+   else
+     echo "webapp: PID $pid is not this run's process; nothing killed"
+   fi
    ```
 
-   `nc -z localhost 3000` fails afterwards.
+   `nc -z localhost 3000` fails afterwards. If it still answers, report
+   what holds the port.
 
 4. When `project` in `owned.json` is set, remove the run's project and
    its two images; otherwise skip this step:

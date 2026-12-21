@@ -59,9 +59,10 @@ const normalizeEmail = (address) => {
 };
 const email = normalizeEmail(args.email ?? `verify-${tag}@example.com`);
 const password = args.password ?? `Verify-${tag}!`;
-// Mailcatcher lists recipients as `<address>`.
+// Mailcatcher lists recipients as `<address>`. The local part keeps its case,
+// as Django keeps it, so `Alice@` and `alice@` stay different accounts.
 const sameAddress = (recipient, address) =>
-  recipient.replace(/[<>\s]/g, '').toLowerCase() === address.toLowerCase();
+  normalizeEmail(recipient.replace(/[<>\s]/g, '')) === address;
 
 const evidenceDir = join(args.evidence, 'auth');
 mkdirSync(evidenceDir, { recursive: true });
@@ -319,8 +320,8 @@ try {
     const body = await response.json();
     save('current-user.json', body);
     const user = body.data?.currentUser;
-    // Django lowercases the domain on save, so compare without case.
-    if (user?.email?.toLowerCase() !== email.toLowerCase())
+    // `email` is already in the form Django stores (domain lowercased).
+    if (user?.email !== email)
       throw new Error(
         `currentUser is ${JSON.stringify(user)}, expected ${email}`,
       );
