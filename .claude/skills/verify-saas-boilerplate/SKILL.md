@@ -237,9 +237,11 @@ Python runs inside the backend image only.
    let s = '';
    for await (const c of process.stdin) s += c;
    const env = JSON.parse(s).services.backend.environment ?? {};
-   const mode = String(env.STRIPE_LIVE_MODE ?? '').toLowerCase();
+   // Same rule as django-environ's env.bool: a whole number is on unless it is 0.
+   const mode = String(env.STRIPE_LIVE_MODE ?? '').trim();
+   const live = /^[+-]?\d+(_\d+)*$/.test(mode) ? Number(mode.replace(/_/g, '')) !== 0 : ['true', 'on', 'ok', 'y', 'yes', '1'].includes(mode.toLowerCase());
    const key = env.STRIPE_LIVE_SECRET_KEY;
-   console.log('live mode: ' + (['true', 'on', 'ok', 'y', 'yes', '1'].includes(mode) ? 'on' : 'off'));
+   console.log('live mode: ' + (live ? 'on' : 'off'));
    console.log('live key: ' + (key === undefined || key.includes('<CHANGE_ME>') ? 'placeholder' : 'set'));
    const test = env.STRIPE_TEST_SECRET_KEY;
    console.log('test key: ' + (test === undefined || test.includes('<CHANGE_ME>') ? 'placeholder' : /^(sk|rk)_test_/.test(test) ? 'test' : 'not a test key'));"
