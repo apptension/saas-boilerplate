@@ -99,7 +99,7 @@
     "vite-tsconfig-paths": "^4.3.2"
   },
   "dependencies": {
-    "@aws-sdk/client-cloudformation": "^3.577.0",
+    "@aws-sdk/client-cloudformation": "^3.1189.0",
     "@aws-sdk/client-codebuild": "^3.579.0",
     "@aws-sdk/client-ecr": "^3.577.0",
     "@aws-sdk/client-ecs": "^3.577.0",
