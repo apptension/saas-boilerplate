@@ -140,6 +140,12 @@ Python runs inside the backend image only.
        environment: *verify-env
      celery_default:
        environment: *verify-env
+     flower:
+       environment: *verify-env
+     workers:
+       environment:
+         DB_PROXY_ENDPOINT: ''
+         DB_CONNECTION: '{"engine":"postgresql","dbname":"backend","username":"backend","password":"backend","host":"db","port":5432}'
      localstack:
        volumes: !override
          - '/tmp/verify-<RUN_ID>-localstack:/tmp/localstack'
@@ -157,7 +163,9 @@ Python runs inside the backend image only.
      also pins the connection settings to the run's own `db` and `redis`:
      a `DATABASE_URL`, `DB_PROXY_ENDPOINT` or `REDIS_CONNECTION` in the
      developer's `packages/backend/.env` would otherwise send migrations
-     and test data to whatever database it names. An empty `DATABASE_URL`
+     and test data to whatever database it names. `flower` reads the same
+     file, and `workers` reads `packages/workers/.env`, whose default
+     `DB_CONNECTION` is the host's port 5432, so both are pinned too. An empty `DATABASE_URL`
      makes Django fall back to `DB_CONNECTION`
      (`packages/backend/config/settings.py`).
    - **Email.** `packages/backend/.env.shared` sends email to mailcatcher on
@@ -463,11 +471,16 @@ Run it once the run ends, failed runs included. Start the shell call with
    local part's case, so `Alice@example.com` and `alice@example.com` are
    two users, and a case-blind match could delete both:
 
+   The addresses go to Django as JSON on stdin, never into the Python
+   source, so a quote in an address cannot break the command:
+
    ```bash
-   docker compose exec -T backend python manage.py shell -c "
+   node -e 'process.stdout.write(JSON.stringify(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).testUsers))' "$EV/owned.json" |
+     docker compose exec -T backend python manage.py shell -c "
+   import json, sys
    from django.contrib.auth import get_user_model
    from apps.multitenancy.models import Tenant
-   emails = ['<email>']
+   emails = json.load(sys.stdin)
    User = get_user_model()
    owned = User.objects.filter(email__in=[User.objects.normalize_email(e.strip()) for e in emails])
    print(Tenant.objects.filter(creator__in=owned, type='default').delete())
