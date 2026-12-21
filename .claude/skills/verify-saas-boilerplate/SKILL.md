@@ -128,6 +128,10 @@ Python runs inside the backend image only.
      celery_default:
        environment:
          EMAIL_USE_TLS: 'false'
+     localstack:
+       volumes: !override
+         - '/tmp/verify-<RUN_ID>-localstack:/tmp/localstack'
+         - '/var/run/docker.sock:/var/run/docker.sock'
    volumes:
      web_backend_db_data:
        name: verify-<RUN_ID>-db-data
@@ -142,6 +146,11 @@ Python runs inside the backend image only.
      port 1025, but `EMAIL_USE_TLS` defaults to `True`
      (`packages/backend/config/settings.py`) and mailcatcher has no
      STARTTLS, so Celery's `send_email` fails with `SMTPNotSupportedError`.
+   - **Own LocalStack directory.** `docker-compose.local.yml` bind-mounts
+     the host's `/tmp/localstack`, and a compose project name does not
+     isolate bind mounts, so every LocalStack from this repository would
+     share it. The run's LocalStack gets `/tmp/verify-<RUN_ID>-localstack`
+     instead; Cleanup removes it.
    - **Held ports.** The local compose file also publishes 5432 (db), 6379
      (redis), 12111 and 12112 (stripemock), 4566 (localstack), 5555
      (flower), 3005 (workers) and 1025 (mailcatcher SMTP). Another
@@ -395,7 +404,9 @@ Run it once the run ends, failed runs included. Start the shell call with
    `mailFloor`. Without `mailFloor` the filter matches nothing, so no
    mail is deleted. Addresses are compared as Django stores them, domain
    lowercased and local part as is, so mail to `Alice@example.com` is
-   never taken for mail to `alice@example.com`:
+   never taken for mail to `alice@example.com`. Celery may still be
+   sending mail from a run that failed midway, so the pass repeats every
+   10 s until a later pass finds nothing, for at most 6 passes:
 
    ```bash
    node --input-type=module -e "
@@ -403,11 +414,17 @@ Run it once the run ends, failed runs included. Start the shell call with
    const { testUsers, mailFloor } = JSON.parse(readFileSync('$EV/owned.json', 'utf8'));
    const norm = (e) => { const at = e.lastIndexOf('@'); return at < 0 ? e : e.slice(0, at) + e.slice(at).toLowerCase(); };
    const users = testUsers.map((u) => norm(u.trim()));
-   const messages = await (await fetch('http://localhost:1080/messages')).json();
-   for (const m of messages.filter((m) => m.id > mailFloor && m.recipients.some((r) => users.includes(norm(r.replace(/[<>\s]/g, '')))))) {
-     console.log('DELETE', m.id, (await fetch('http://localhost:1080/messages/' + m.id, { method: 'DELETE' })).status);
+   for (let pass = 1; pass <= 6; pass++) {
+     const messages = await (await fetch('http://localhost:1080/messages')).json();
+     const mine = messages.filter((m) => m.id > mailFloor && m.recipients.some((r) => users.includes(norm(r.replace(/[<>\s]/g, '')))));
+     for (const m of mine) console.log('pass', pass, 'DELETE', m.id, (await fetch('http://localhost:1080/messages/' + m.id, { method: 'DELETE' })).status);
+     if (pass > 1 && mine.length === 0) break;
+     if (pass < 6) await new Promise((r) => setTimeout(r, 10000));
    }"
    ```
+
+   Mail that Celery delivers after the last pass stays; `run.md` notes
+   it when the last pass still deleted something.
 
 3. Stop the webapp if this run started it. The pnpm wrapper outlives a
    plain `kill` while Nx and the GraphQL codegen watcher run under it, so
@@ -434,6 +451,7 @@ Run it once the run ends, failed runs included. Start the shell call with
    ```bash
    docker compose down -v --remove-orphans
    docker image rm "$COMPOSE_PROJECT_NAME-backend" "$COMPOSE_PROJECT_NAME-workers"
+   rm -rf "/tmp/verify-$RUN_ID-localstack"
    ```
 
    `env.sh` sets `COMPOSE_PROJECT_NAME` to the run's own project, so
