@@ -121,7 +121,7 @@ Python runs inside the backend image only.
    Then write `$EV/compose.verify.yml`:
 
    ```yaml
-   x-verify-email: &verify-email
+   x-verify-env: &verify-env
      EMAIL_BACKEND: django.core.mail.backends.smtp.EmailBackend
      EMAIL_HOST: mailcatcher
      EMAIL_PORT: '1025'
@@ -129,11 +129,15 @@ Python runs inside the backend image only.
      EMAIL_HOST_PASSWORD: ''
      EMAIL_USE_TLS: 'false'
      EMAIL_USE_SSL: 'false'
+     DATABASE_URL: ''
+     DB_PROXY_ENDPOINT: ''
+     DB_CONNECTION: '{"dbname":"backend","username":"backend","password":"backend","host":"db","port":5432}'
+     REDIS_CONNECTION: redis://redis:6379
    services:
      backend:
-       environment: *verify-email
+       environment: *verify-env
      celery_default:
-       environment: *verify-email
+       environment: *verify-env
      localstack:
        volumes: !override
          - '/tmp/verify-<RUN_ID>-localstack:/tmp/localstack'
@@ -147,7 +151,13 @@ Python runs inside the backend image only.
    - **Own database.** The shared volume `${PROJECT_NAME}-web-backend-db-data`
      holds whatever migrations other branches applied, and `migrate` stops
      with `InconsistentMigrationHistory` when they diverge. The run's own
-     volume starts empty; the backend migrates it on start.
+     volume starts empty; the backend migrates it on start. The override
+     also pins the connection settings to the run's own `db` and `redis`:
+     a `DATABASE_URL`, `DB_PROXY_ENDPOINT` or `REDIS_CONNECTION` in the
+     developer's `packages/backend/.env` would otherwise send migrations
+     and test data to whatever database it names. An empty `DATABASE_URL`
+     makes Django fall back to `DB_CONNECTION`
+     (`packages/backend/config/settings.py`).
    - **Email.** `packages/backend/.env.shared` sends email to mailcatcher on
      port 1025, but `EMAIL_USE_TLS` defaults to `True`
      (`packages/backend/config/settings.py`) and mailcatcher has no
@@ -334,9 +344,22 @@ Python runs inside the backend image only.
    reaches it; Cleanup then stops it through these files:
 
    ```bash
-   lsof -nP -iTCP:3000 -sTCP:LISTEN -t | head -n 1 > "$EV/vite.pid"
-   ps -o lstart= -p "$(cat "$EV/vite.pid")" > "$EV/vite.started"
+   for pid in $(lsof -nP -iTCP:3000 -sTCP:LISTEN -t | sort -u); do
+     p=$pid
+     while [ -n "$p" ] && [ "$p" -gt 1 ] && [ "$p" != "$(cat "$EV/webapp.pid")" ]; do
+       p=$(ps -o ppid= -p "$p" | tr -d ' ')
+     done
+     if [ "$p" = "$(cat "$EV/webapp.pid")" ]; then
+       echo "$pid" > "$EV/vite.pid"
+       ps -o lstart= -p "$pid" > "$EV/vite.started"
+       break
+     fi
+   done
    ```
+
+   Only a listener that descends from `webappPid` is recorded, so a
+   process that took 3000 after the check above is never stopped by
+   Cleanup.
 
 `pnpm saas up` is the human's launch command. It runs the webapp in the
 foreground and its Ctrl-C handler runs `docker compose down`
