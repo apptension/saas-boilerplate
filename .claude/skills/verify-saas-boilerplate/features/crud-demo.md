@@ -72,7 +72,7 @@ A tenant member manages simple named items scoped to the current tenant (organiz
 ## Success and side effects
 
 - UI: toasts "Item added successfully!", "Changes saved successfully!", "Item deleted successfully!"; list shows, renames, then drops the row; empty state "No items yet" returns.
-- API: create returns `crudDemoItemEdge.node.id` (`CrudDemoItemType` global ID) and `name`; update returns `crudDemoItem.name` with the new value; delete returns `deletedIds` equal to the input `id`; list and read reflect each step.
+- API: create returns `crudDemoItemEdge.node.id` (`CrudDemoItemType` global ID) and `name`; update returns `crudDemoItem.name` with the new value; delete returns `deletedIds` as a list holding only the input `id` (`["<itemId>"]`, as `packages/backend/apps/demo/tests/test_schema.py` asserts); list and read reflect each step.
 - DB: one `CrudDemoItem` row per create, with `tenant` = the default tenant and `created_by` = the user; the row is gone after delete. Step 17 prints `[]` after both flows.
 - Notifications: `post_save` sends `CRUD_ITEM_CREATED` to tenant owners other than the creator, and `CRUD_ITEM_UPDATED` to owners plus creator other than the editor. The drive-auth user is the only owner, so expect 0 `Notification` rows. No email, no action log entry (demo mutations have no `@action_logged`).
 

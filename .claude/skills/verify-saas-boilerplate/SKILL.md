@@ -296,6 +296,15 @@ Python runs inside the backend image only.
    Anything but `webapp: this run on 3000`: stop the webapp (Cleanup
    step 3), report the listeners and stop the run.
 
+   Then record Vite's own PID and start time. If the pnpm wrapper exits
+   early, Vite is reparented and the tree under `webappPid` no longer
+   reaches it; Cleanup then stops it through these files:
+
+   ```bash
+   lsof -nP -iTCP:3000 -sTCP:LISTEN -t | head -n 1 > "$EV/vite.pid"
+   ps -o lstart= -p "$(cat "$EV/vite.pid")" > "$EV/vite.started"
+   ```
+
 `pnpm saas up` is the human's launch command. It runs the webapp in the
 foreground and its Ctrl-C handler runs `docker compose down`
 (`packages/internal/cli/src/commands/up.ts`), so an agent launches with
@@ -428,18 +437,22 @@ Run it once the run ends, failed runs included. Start the shell call with
 
 3. Stop the webapp if this run started it. The pnpm wrapper outlives a
    plain `kill` while Nx and the GraphQL codegen watcher run under it, so
-   take the whole process tree under `webappPid` first, then kill it. The
-   start time must still match `webapp.started`; otherwise the PID now
-   belongs to another process, and nothing is killed:
+   take the whole process tree under `webappPid` first, then kill it. Do
+   the same for Vite's own PID, which still reaches Vite when the wrapper
+   died early and Vite was reparented. Each start time must still match
+   its `.started` file; otherwise that PID is gone or now belongs to
+   another process, and it is left alone:
 
    ```bash
    pids() { echo "$1"; for c in $(pgrep -P "$1"); do pids "$c"; done; }
-   pid=$(cat "$EV/webapp.pid")
-   if [ -n "$pid" ] && [ "$(ps -o lstart= -p "$pid")" = "$(cat "$EV/webapp.started")" ]; then
-     kill $(pids "$pid")
-   else
-     echo "webapp: PID $pid is not this run's process; nothing killed"
-   fi
+   for name in webapp vite; do
+     pid=$(cat "$EV/$name.pid" 2> /dev/null)
+     if [ -n "$pid" ] && [ "$(ps -o lstart= -p "$pid")" = "$(cat "$EV/$name.started")" ]; then
+       kill $(pids "$pid")
+     else
+       echo "$name: PID ${pid:-none} is gone or not this run's process; nothing killed"
+     fi
+   done
    ```
 
    `nc -z localhost 3000` fails afterwards. If it still answers, report
