@@ -157,7 +157,9 @@ const existingMessageIds = async () => {
         signal: AbortSignal.timeout(Math.max(deadline - Date.now(), 1)),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return new Set((await response.json()).map((m) => m.id));
+      const body = await response.json();
+      if (!Array.isArray(body)) throw new Error('/messages is not a list');
+      return new Set(body.map((m) => m.id));
     } catch (error) {
       lastError = String(error.message ?? error);
       await new Promise((resolve) => setTimeout(resolve, 2_000));
@@ -179,7 +181,10 @@ const findActivationEmail = async (seenIds) => {
         signal: AbortSignal.timeout(Math.max(deadline - Date.now(), 1)),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      messages = await response.json();
+      const body = await response.json();
+      // Only a list replaces the last usable snapshot.
+      if (!Array.isArray(body)) throw new Error('/messages is not a list');
+      messages = body;
       lastError = null;
       // packages/webapp-libs/webapp-emails/src/templates/accountActivation/accountActivation.component.tsx
       const match = messages.find(

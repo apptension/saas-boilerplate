@@ -101,7 +101,7 @@ Python runs inside the backend image only.
 
    ```bash
    FILES=$(docker ps --filter publish=5001 --format '{{.Label "com.docker.compose.project.config_files"}}' | head -1 | tr ',' ':')
-   printf "export RUN_ID=%s EV=%s COMPOSE_PROJECT_NAME=%s COMPOSE_FILE='%s'\n" "$RUN_ID" "$EV" "<project from step 1>" "$FILES" > "$EV/env.sh"
+   printf "export RUN_ID=%s EV=%s COMPOSE_PROJECT_NAME=%s COMPOSE_PATH_SEPARATOR=: COMPOSE_FILE='%s'\n" "$RUN_ID" "$EV" "<project from step 1>" "$FILES" > "$EV/env.sh"
    ```
 
    When this run starts the stack, give it a compose project of its own
@@ -109,14 +109,16 @@ Python runs inside the backend image only.
 
    ```bash
    PROJECT=verify-$(echo "$RUN_ID" | tr 'A-Z' 'a-z')
-   printf 'export RUN_ID=%s EV=%s COMPOSE_PROJECT_NAME=%s COMPOSE_FILE=docker-compose.yml:docker-compose.local.yml:%s/compose.verify.yml\n' "$RUN_ID" "$EV" "$PROJECT" "$EV" > "$EV/env.sh"
+   printf 'export RUN_ID=%s EV=%s COMPOSE_PROJECT_NAME=%s COMPOSE_PATH_SEPARATOR=: COMPOSE_FILE=docker-compose.yml:docker-compose.local.yml:%s/compose.verify.yml\n' "$RUN_ID" "$EV" "$PROJECT" "$EV" > "$EV/env.sh"
    ```
 
    The project defaults to the checkout's directory name, which is the
    project of the developer's own stack in that checkout; the run's own
    name keeps its containers, network, volumes and images apart from it.
    Compose project names are lowercase. `project` in `owned.json` is
-   `$PROJECT`.
+   `$PROJECT`. Both forms pin `COMPOSE_PATH_SEPARATOR` to `:`, the
+   separator the `COMPOSE_FILE` lists use, over any value in the shell or
+   `.env`.
 
    Then write `$EV/compose.verify.yml`:
 
