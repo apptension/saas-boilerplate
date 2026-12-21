@@ -80,7 +80,7 @@ Python runs inside the backend image only.
    `docker ps --filter publish=5001 --format '{{.Label "com.docker.compose.project"}}'`.
 
    Write what the run starts into `$EV/owned.json` as you go:
-   `{"project": <compose project or null>, "webappPid": <pid or null>, "testUsers": [...]}`.
+   `{"project": <compose project or null>, "webappPid": <pid or null>, "mailFloor": <number>, "testUsers": [...]}`.
    A run on someone else's stack owns no project or PIDs, only its
    `testUsers`.
 
@@ -180,23 +180,27 @@ Python runs inside the backend image only.
    later runs reuse Docker's layer cache.
 
 7. **Backend services.** First check the Stripe settings the backend
-   will start with. The check prints no key, only whether the live key
-   is still the placeholder:
+   will start with, as Compose resolves them for the container, so
+   `export`-prefixed lines and overrides count. The check prints no key,
+   only whether the live key is still the placeholder:
 
    ```bash
-   grep -E '^STRIPE_LIVE_MODE=' packages/backend/.env
-   if grep -E '^STRIPE_LIVE_SECRET_KEY=' packages/backend/.env | grep -qv '<CHANGE_ME>'; then
-     echo 'live key: set'
-   else
-     echo 'live key: placeholder'
-   fi
+   docker compose config --format json backend | node --input-type=module -e "
+   let s = '';
+   for await (const c of process.stdin) s += c;
+   const env = JSON.parse(s).services.backend.environment ?? {};
+   const mode = String(env.STRIPE_LIVE_MODE ?? '').toLowerCase();
+   const key = env.STRIPE_LIVE_SECRET_KEY;
+   console.log('live mode: ' + (['true', 'on', 'ok', 'y', 'yes', '1'].includes(mode) ? 'on' : 'off'));
+   console.log('live key: ' + (key === undefined || key.includes('<CHANGE_ME>') ? 'placeholder' : 'set'));"
    ```
 
-   Go on only when `STRIPE_LIVE_MODE` is `False` or missing and the
-   live key is `placeholder`. Otherwise stop and report: with any real
-   Stripe key, the backend runs `djstripe_sync_models`,
-   `init_subscriptions` and `init_customers_plans` on startup
-   (`run_local.sh`), against the live account when live mode is on.
+   Go on only on `live mode: off` and `live key: placeholder`. Otherwise
+   stop and report: with any real Stripe key, the backend runs
+   `djstripe_sync_models`, `init_subscriptions` and `init_customers_plans`
+   on startup (`run_local.sh`), against the live account when live mode
+   is on. An empty key counts as set, because `run_local.sh` then runs
+   those commands too.
 
    ```bash
    docker compose up -d backend workers celery_default
@@ -300,6 +304,15 @@ matches the change, and follow its recipe. The tools:
   `GET /messages/<id>.html` or `.plain`, `DELETE /messages/<id>`.
 - **Database**: `docker compose exec -T backend python manage.py shell -c '<python>'`.
   The container runs `python manage.py` directly.
+- **Mail floor**: before the first recipe, record the highest mailcatcher
+  message id as `mailFloor` in `owned.json` (`0` for an empty inbox).
+  Cleanup deletes only mail above it, so a reused stack keeps earlier
+  runs' messages, even to the same address:
+
+  ```bash
+  curl -s localhost:1080/messages | node -e "let s='';process.stdin.on('data',(d)=>(s+=d)).on('end',()=>console.log(JSON.parse(s).reduce((max,m)=>Math.max(max,m.id),0)))"
+  ```
+
 - **Test user**: run `scripts/drive-auth.mjs` (see Helpers) first. It
   signs up a fresh confirmed user and leaves a logged-in storage state for
   every other recipe. Add an account to `testUsers` in `owned.json` only
@@ -345,15 +358,17 @@ Run it once the run ends, failed runs included. Start the shell call with
    print(owned.delete())"
    ```
 
-2. Delete every email addressed to a test user:
+2. Delete every email this run sent to a test user, that is, above
+   `mailFloor`. Without `mailFloor` the filter matches nothing, so no
+   mail is deleted:
 
    ```bash
    node --input-type=module -e "
    import { readFileSync } from 'node:fs';
-   const { testUsers } = JSON.parse(readFileSync('$EV/owned.json', 'utf8'));
+   const { testUsers, mailFloor } = JSON.parse(readFileSync('$EV/owned.json', 'utf8'));
    const users = testUsers.map((u) => u.toLowerCase());
    const messages = await (await fetch('http://localhost:1080/messages')).json();
-   for (const m of messages.filter((m) => m.recipients.some((r) => users.includes(r.replace(/[<>\s]/g, '').toLowerCase())))) {
+   for (const m of messages.filter((m) => m.id > mailFloor && m.recipients.some((r) => users.includes(r.replace(/[<>\s]/g, '').toLowerCase())))) {
      console.log('DELETE', m.id, (await fetch('http://localhost:1080/messages/' + m.id, { method: 'DELETE' })).status);
    }"
    ```

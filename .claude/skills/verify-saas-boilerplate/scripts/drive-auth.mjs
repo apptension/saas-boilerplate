@@ -335,7 +335,11 @@ try {
   exitCode = 1;
   console.error(`FAILED: ${error.message ?? error}`);
 } finally {
-  await browser.close();
+  // Cleanup finds this run's account through result.json, so a failed
+  // teardown must not keep it from being written.
+  await browser.close().catch((error) => {
+    console.error(`browser.close failed: ${error.message ?? error}`);
+  });
   // A generated address is unique to this run, so once the sign-up request
   // went out, any account with it is this run's, even if the server failed
   // after saving the user.
