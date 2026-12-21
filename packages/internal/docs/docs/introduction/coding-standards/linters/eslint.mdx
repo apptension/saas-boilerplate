@@ -67,9 +67,38 @@ pnpm nx run-many --target=lint
 
 ### Lint with Auto-fix
 
+Run ESLint from the package directory:
+
 ```bash
-pnpm nx run webapp:lint --fix
+cd packages/webapp-libs/webapp-core
+pnpm exec eslint . --fix
+pnpm exec eslint . --prune-suppressions
 ```
+
+`--fix` can correct a violation that the package's baseline records. The second command removes that entry from the baseline. Without it, `lint` fails. See [Baseline of existing violations](#baseline-of-existing-violations).
+
+## Baseline of existing violations
+
+Each package that had lint violations when the rules were turned on has an `eslint-suppressions.json` file beside its `eslint.config.js`. The file records those violations by file, rule and count. ESLint does not report them, so `lint` checks only new code.
+
+`lint` fails when:
+
+- a file has a new violation, or more violations of a rule than its baseline count;
+- the baseline records a violation that is no longer in the file. The message is `There are suppressions left that do not occur anymore`.
+
+Run each command below from the package directory. Use the same files that the package's `lint` target checks: `.` for most packages.
+
+| Situation | Command |
+|-----------|---------|
+| You fixed a baselined violation, by hand or with `--fix` | `pnpm exec eslint . --prune-suppressions` |
+| You moved or renamed a file that has baselined violations | `pnpm exec eslint <new path> --suppress-rule <rule>`, once for each rule the old path lists, then `pnpm exec eslint . --prune-suppressions` |
+| You deleted a file that has baselined violations | `pnpm exec eslint . --prune-suppressions`. `lint` does not report the old entry, so remove it in the same change |
+
+The baseline holds only the violations that existed when the rules were turned on. Fix new ones instead of adding them to it. ESLint writes the baseline file, so do not edit it by hand.
+
+### Pre-commit hook
+
+The pre-commit hook runs `eslint --fix` on the staged files, from the package that holds each file, with that package's config and baseline. It passes `--pass-on-unpruned-suppressions`, so a commit whose `--fix` removed a baselined violation goes through. CI's `lint` still fails on that stale entry. Run `pnpm exec eslint . --prune-suppressions` in the package and commit the updated `eslint-suppressions.json`.
 
 ## Additional Plugins Used
 

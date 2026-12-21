@@ -8,6 +8,7 @@ This implementation follows a pattern similar to graphql-python/graphene PR 1594
 where we patch the existing Decimal scalar's parse_value method to normalize
 floating-point precision issues at the GraphQL parsing level.
 """
+
 from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
 import graphene
 

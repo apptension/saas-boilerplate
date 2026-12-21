@@ -8,7 +8,6 @@ from stripe.error import AuthenticationError
 from .services import subscriptions
 from apps.multitenancy.models import Tenant
 
-
 logger = logging.getLogger(__name__)
 
 
