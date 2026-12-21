@@ -7752,7 +7752,7 @@
     "defaultMessage": "Jetzt aktiv"
   },
   "Sessions / All Sessions Revoked": {
-    "defaultMessage": "Alle anderen Sitzungen wurden abgemeldet."
+    "defaultMessage": "{count, plural, =0 {Keine Sitzung abgemeldet.} =1 {1 Sitzung abgemeldet.} one {# Sitzung abgemeldet.} other {# Sitzungen abgemeldet.}}"
   },
   "Sessions / Current": {
     "defaultMessage": "Aktuell"

@@ -7752,7 +7752,7 @@
     "defaultMessage": "Actif maintenant"
   },
   "Sessions / All Sessions Revoked": {
-    "defaultMessage": "Toutes les autres sessions ont été déconnectées."
+    "defaultMessage": "{count, plural, =0 {Aucune session déconnectée.} =1 {1 session déconnectée.} one {# session déconnectée.} many {# de sessions déconnectées.} other {# sessions déconnectées.}}"
   },
   "Sessions / Current": {
     "defaultMessage": "Actuelle"
