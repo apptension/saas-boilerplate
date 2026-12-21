@@ -41,12 +41,12 @@ Python runs inside the backend image only.
    for p in 5001 3000 1080; do nc -z localhost $p 2> /dev/null && echo "$p held" || echo "$p free"; done
    ```
 
-   | Ports                         | Do                                                                                                           |
-   | ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
-   | All free                      | Start the stack, steps 2 to 8                                                                                |
-   | 5001 and 1080 held, 3000 free | Use that backend: steps 2 and 3, the running-backend Stripe check in step 7, then start the webapp in step 8 |
-   | 5001, 3000 and 1080 held      | Use that stack: steps 2 and 3, the running-backend Stripe check in step 7, start nothing else                |
-   | Any other mix                 | Stop and report which process holds which port                                                               |
+   | Ports                         | Do                                                                                                                      |
+   | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+   | All free                      | Start the stack, steps 2 to 8                                                                                           |
+   | 5001 and 1080 held, 3000 free | Use that backend: steps 2 and 3, the running-backend Stripe and email checks in step 7, then start the webapp in step 8 |
+   | 5001, 3000 and 1080 held      | Use that stack: steps 2 and 3, the running-backend Stripe and email checks in step 7, start nothing else                |
+   | Any other mix                 | Stop and report which process holds which port                                                                          |
 
    A held port is reused only when it serves this checkout's code;
    otherwise the run would verify another branch. Check where the
