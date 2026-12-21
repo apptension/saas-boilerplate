@@ -268,12 +268,19 @@ Python runs inside the backend image only.
      docker compose exec -T "$svc" python manage.py shell -c "
    from django.conf import settings as s
    smtp = s.EMAIL_BACKEND == 'django.core.mail.backends.smtp.EmailBackend'
-   print('$svc email:', 'mailcatcher' if smtp and s.EMAIL_HOST == 'mailcatcher' and s.EMAIL_PORT == 1025 else 'other')"
+   local = smtp and s.EMAIL_HOST == 'mailcatcher' and s.EMAIL_PORT == 1025
+   tls = s.EMAIL_USE_TLS or s.EMAIL_USE_SSL
+   print('$svc email:', ('mailcatcher with TLS' if tls else 'mailcatcher') if local else 'other')"
    done
    ```
 
-   Go on only when both print `mailcatcher`; otherwise a sign-up would
-   send mail through SES, SendGrid or a real SMTP server. The rest of
+   Go on only when both print `mailcatcher`. `other` means a sign-up
+   would send mail through SES, SendGrid or a real SMTP server.
+   `mailcatcher with TLS` means no mail arrives at all: mailcatcher has
+   no STARTTLS, and Django's `EMAIL_USE_TLS` defaults to `True`, so the
+   helper would time out waiting for the activation email. Either one
+   stops the run; report it, because the stack's settings belong to its
+   owner. The rest of
    this step is for a stack the run starts:
 
    ```bash
