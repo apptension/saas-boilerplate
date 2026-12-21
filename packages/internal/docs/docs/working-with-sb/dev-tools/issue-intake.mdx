@@ -36,7 +36,8 @@ The workflow runs in three steps, each with only the permissions it needs:
    - **Labels it** otherwise: one or two area labels (`backend`,
      `frontend`, `infra`, `tooling`, `docs`) and at most one kind label
      (`bug`, `enhancement`, `question`). An issue that already has an area
-     label gets no second one.
+     label gets no second one. A kind label is added even when the issue
+     already has a different one, so an issue can end up with two.
 
    This job has no API key. Whatever the model returns, it:
    - never removes a label, never creates one, and never adds a label

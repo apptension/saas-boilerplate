@@ -139,11 +139,13 @@ jobs:
         run: |
           case "$ACTION" in
             close-duplicate)
-              # Re-read the issue just before closing: a maintainer may have
-              # locked it or added factory-stop after the decision step read it
+              # Re-read both issues just before closing: a maintainer may have
+              # locked this one, added factory-stop, or closed the original
+              # after the decision step read them
               CLOSABLE=$(gh api "repos/$GH_REPO/issues/$ISSUE" \
                 --jq '.state == "open" and (.locked | not) and ([.labels[].name] | index("factory-stop") | not)')
-              if [ "$CLOSABLE" != true ]; then
+              ORIGINAL_OPEN=$(gh api "repos/$GH_REPO/issues/$DUPLICATE_OF" --jq '.state == "open"')
+              if [ "$CLOSABLE" != true ] || [ "$ORIGINAL_OPEN" != true ]; then
                 echo "::warning::#$ISSUE changed after the decision, left untouched"
                 exit 0
               fi
