@@ -1,9 +1,4 @@
 {
-  "src/api/__tests__/helpers.spec.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    }
-  },
   "src/api/apolloError.types.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
