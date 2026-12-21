@@ -121,13 +121,19 @@ Python runs inside the backend image only.
    Then write `$EV/compose.verify.yml`:
 
    ```yaml
+   x-verify-email: &verify-email
+     EMAIL_BACKEND: django.core.mail.backends.smtp.EmailBackend
+     EMAIL_HOST: mailcatcher
+     EMAIL_PORT: '1025'
+     EMAIL_HOST_USER: ''
+     EMAIL_HOST_PASSWORD: ''
+     EMAIL_USE_TLS: 'false'
+     EMAIL_USE_SSL: 'false'
    services:
      backend:
-       environment:
-         EMAIL_USE_TLS: 'false'
+       environment: *verify-email
      celery_default:
-       environment:
-         EMAIL_USE_TLS: 'false'
+       environment: *verify-email
      localstack:
        volumes: !override
          - '/tmp/verify-<RUN_ID>-localstack:/tmp/localstack'
@@ -146,6 +152,10 @@ Python runs inside the backend image only.
      port 1025, but `EMAIL_USE_TLS` defaults to `True`
      (`packages/backend/config/settings.py`) and mailcatcher has no
      STARTTLS, so Celery's `send_email` fails with `SMTPNotSupportedError`.
+     The override pins every email setting to mailcatcher, not just TLS:
+     the developer's `packages/backend/.env` may point at SES, SendGrid or
+     a real SMTP server, and the run must never send through it. The
+     `environment` values win over `env_file`.
    - **Own LocalStack directory.** `docker-compose.local.yml` bind-mounts
      the host's `/tmp/localstack`, and a compose project name does not
      isolate bind mounts, so every LocalStack from this repository would
@@ -415,7 +425,9 @@ Run it once the run ends, failed runs included. Start the shell call with
    lowercased and local part as is, so mail to `Alice@example.com` is
    never taken for mail to `alice@example.com`. Celery may still be
    sending mail from a run that failed midway, so the pass runs 6 times,
-   10 s apart (about 50 s), whatever the early passes find:
+   10 s apart (about 50 s), whatever the early passes find. A pass whose
+   request fails is logged and the next pass tries again; a message
+   whose `DELETE` failed still matches, so the next pass retries it:
 
    ```bash
    node --input-type=module -e "
@@ -423,16 +435,30 @@ Run it once the run ends, failed runs included. Start the shell call with
    const { testUsers, mailFloor } = JSON.parse(readFileSync('$EV/owned.json', 'utf8'));
    const norm = (e) => { const at = e.lastIndexOf('@'); return at < 0 ? e : e.slice(0, at) + e.slice(at).toLowerCase(); };
    const users = testUsers.map((u) => norm(u.trim()));
+   let lastPassFailed = false;
    for (let pass = 1; pass <= 6; pass++) {
-     const messages = await (await fetch('http://localhost:1080/messages')).json();
-     const mine = messages.filter((m) => m.id > mailFloor && m.recipients.some((r) => users.includes(norm(r.replace(/[<>\s]/g, '')))));
-     for (const m of mine) console.log('pass', pass, 'DELETE', m.id, (await fetch('http://localhost:1080/messages/' + m.id, { method: 'DELETE' })).status);
+     lastPassFailed = false;
+     try {
+       const res = await fetch('http://localhost:1080/messages');
+       if (!res.ok) throw new Error('GET /messages ' + res.status);
+       const mine = (await res.json()).filter((m) => m.id > mailFloor && m.recipients.some((r) => users.includes(norm(r.replace(/[<>\s]/g, '')))));
+       for (const m of mine) {
+         const status = (await fetch('http://localhost:1080/messages/' + m.id, { method: 'DELETE' })).status;
+         console.log('pass', pass, 'DELETE', m.id, status);
+         if (status >= 300) lastPassFailed = true;
+       }
+     } catch (e) {
+       console.log('pass', pass, 'error', e.message);
+       lastPassFailed = true;
+     }
      if (pass < 6) await new Promise((r) => setTimeout(r, 10000));
-   }"
+   }
+   if (lastPassFailed) { console.log('mail cleanup incomplete'); process.exitCode = 1; }"
    ```
 
-   Mail that Celery delivers after the last pass stays; `run.md` notes
-   it when the last pass still deleted something.
+   Exit 1 means the last pass failed and test mail may remain: report
+   it in `run.md`. Mail that Celery delivers after the last pass also
+   stays; `run.md` notes it when the last pass still deleted something.
 
 3. Stop the webapp if this run started it. The pnpm wrapper outlives a
    plain `kill` while Nx and the GraphQL codegen watcher run under it, so

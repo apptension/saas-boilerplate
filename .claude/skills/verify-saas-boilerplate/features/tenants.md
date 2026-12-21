@@ -43,7 +43,7 @@ A user works inside organizations (tenants), invites people by email and control
 - Invitation: `/en/tenant-invitation/<token>`. Logged in as the invitee. The page renders only if one of the invitee's tenants has `membership.invitationToken` equal to `<token>`. Otherwise it redirects to `/en/`.
 - The locale segment comes from `getLocalePath` (`/:lang/...`) in `packages/webapp-libs/webapp-core/src/utils/path.ts`. Use `en`.
 - Tenant selection on the backend: every tenant-scoped operation passes `tenantId` (in `input` or as an argument). `TenantUserRoleMiddleware` sets `info.context.tenant` only when the caller has an accepted membership in it.
-- Env: the `celery_default` service must run, because emails go through `send_email.apply_async`. The backend `.env` must have `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`, `EMAIL_HOST=mailcatcher` and `VITE_WEB_APP_URL=http://localhost:3000` (all three in `packages/backend/.env.shared`). Mailcatcher has no STARTTLS, so `EMAIL_USE_TLS` must be false; the run override in `../SKILL.md` sets it.
+- Env: the `celery_default` service must run, because emails go through `send_email.apply_async`. The backend `.env` must have `VITE_WEB_APP_URL=http://localhost:3000` (in `packages/backend/.env.shared`). On a stack the run starts, the run override in `../SKILL.md` pins every email setting to mailcatcher on port 1025 without TLS; a reused stack must already send to its own mailcatcher.
 
 ## Recipe
 
