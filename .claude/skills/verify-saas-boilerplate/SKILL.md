@@ -302,7 +302,8 @@ Python runs inside the backend image only.
    ```
 
    Go on only on `database: local`; `other` stops the run, and you
-   report it. The rest of this step is for a stack the run starts:
+   report it. The check reads the host name only: an SSH tunnel or proxy
+   that exposes a remote database on `localhost` still prints `local`. The rest of this step is for a stack the run starts:
 
    ```bash
    docker compose up -d backend workers celery_default
@@ -349,12 +350,17 @@ Python runs inside the backend image only.
    end=$((SECONDS + 120))
    while [ "$vite" != ours ] && [ $SECONDS -lt $end ]; do
      vite=''
-     for pid in $(lsof -nP -iTCP:3000 -sTCP:LISTEN -t | sort -u); do
+     for l in $(lsof -nP -iTCP:3000 -sTCP:LISTEN -t | sort -u); do
        [ -z "$vite" ] && vite=ours
-       while [ -n "$pid" ] && [ "$pid" -gt 1 ] && [ "$pid" != "$(cat "$EV/webapp.pid")" ]; do
-         pid=$(ps -o ppid= -p "$pid" | tr -d ' ')
+       p=$l
+       while [ -n "$p" ] && [ "$p" -gt 1 ] && [ "$p" != "$(cat "$EV/webapp.pid")" ]; do
+         p=$(ps -o ppid= -p "$p" | tr -d ' ')
        done
-       [ "$pid" = "$(cat "$EV/webapp.pid")" ] || vite=other
+       if [ "$p" = "$(cat "$EV/webapp.pid")" ]; then
+         [ -s "$EV/vite.pid" ] || { echo "$l" > "$EV/vite.pid"; ps -o lstart= -p "$l" > "$EV/vite.started"; }
+       else
+         vite=other
+       fi
      done
      [ "$vite" = ours ] || sleep 2
    done
@@ -366,30 +372,16 @@ Python runs inside the backend image only.
    fi
    ```
 
+   The loop also records Vite's own PID and start time in `vite.pid`
+   and `vite.started` the first time it sees a listener that descends
+   from `webappPid`. If the pnpm wrapper exits early, Vite is reparented
+   and the tree under `webappPid` no longer reaches it; Cleanup then
+   stops it through these files, also when the loop ends in a stop.
+   Only a descendant of `webappPid` is recorded, so a process that took
+   3000 on its own is never stopped by Cleanup.
+
    Anything but `webapp: this run on 3000`: stop the webapp (Cleanup
    step 3), report the listeners and stop the run.
-
-   Then record Vite's own PID and start time. If the pnpm wrapper exits
-   early, Vite is reparented and the tree under `webappPid` no longer
-   reaches it; Cleanup then stops it through these files:
-
-   ```bash
-   for pid in $(lsof -nP -iTCP:3000 -sTCP:LISTEN -t | sort -u); do
-     p=$pid
-     while [ -n "$p" ] && [ "$p" -gt 1 ] && [ "$p" != "$(cat "$EV/webapp.pid")" ]; do
-       p=$(ps -o ppid= -p "$p" | tr -d ' ')
-     done
-     if [ "$p" = "$(cat "$EV/webapp.pid")" ]; then
-       echo "$pid" > "$EV/vite.pid"
-       ps -o lstart= -p "$pid" > "$EV/vite.started"
-       break
-     fi
-   done
-   ```
-
-   Only a listener that descends from `webappPid` is recorded, so a
-   process that took 3000 after the check above is never stopped by
-   Cleanup.
 
 `pnpm saas up` is the human's launch command. It runs the webapp in the
 foreground and its Ctrl-C handler runs `docker compose down`
