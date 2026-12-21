@@ -247,18 +247,41 @@ Python runs inside the backend image only.
    print('test key:', 'placeholder' if '<CHANGE_ME>' in test else 'test' if re.match(r'(sk|rk)_test_', test) else 'not a test key')"
    ```
 
-   Anything else stops the run before any sign-up. The rest of this
-   step is for a stack the run starts:
+   Anything else stops the run before any sign-up. A reused stack also
+   keeps its own email settings, which the run override never touches,
+   so check where its `backend` and `celery_default` send mail:
+
+   ```bash
+   for svc in backend celery_default; do
+     docker compose exec -T "$svc" python manage.py shell -c "
+   from django.conf import settings as s
+   smtp = s.EMAIL_BACKEND == 'django.core.mail.backends.smtp.EmailBackend'
+   print('$svc email:', 'mailcatcher' if smtp and s.EMAIL_HOST == 'mailcatcher' and s.EMAIL_PORT == 1025 else 'other')"
+   done
+   ```
+
+   Go on only when both print `mailcatcher`; otherwise a sign-up would
+   send mail through SES, SendGrid or a real SMTP server. The rest of
+   this step is for a stack the run starts:
 
    ```bash
    docker compose up -d backend workers celery_default
    docker compose ps --services --status running > "$EV/services.txt"
    ```
 
+   If `up` exits non-zero, stop: run Cleanup and report its output.
    `backend` pulls in db, redis, stripemock, localstack, mailcatcher,
    flower and workers through `depends_on`; every one of them belongs to
-   the run's project.
-   Wait until `curl -s -o /dev/null -w '%{http_code}' localhost:5001/lbcheck`
+   the run's project. Another checkout can take port 5001 between step 1
+   and `up`; then `up` fails while `/lbcheck` still answers, from the
+   other backend. So before polling, check that 5001 is this run's:
+
+   ```bash
+   [ "$(docker ps --filter publish=5001 --format '{{.Label "com.docker.compose.project"}}')" = "$COMPOSE_PROJECT_NAME" ] && echo 'backend: this run on 5001' || echo 'backend: 5001 is not this run'
+   ```
+
+   Anything but `backend: this run on 5001` stops the run. Then wait
+   until `curl -s -o /dev/null -w '%{http_code}' localhost:5001/lbcheck`
    prints `200`; poll every 5 s for up to 5 minutes. The backend runs
    `migrate` before it serves (`packages/backend/scripts/runtime/run_local.sh`);
    while it is down, `docker compose logs --tail 40 backend` shows why.
@@ -425,8 +448,10 @@ Run it once the run ends, failed runs included. Start the shell call with
    lowercased and local part as is, so mail to `Alice@example.com` is
    never taken for mail to `alice@example.com`. Celery may still be
    sending mail from a run that failed midway, so the pass runs 6 times,
-   10 s apart (about 50 s), whatever the early passes find. A pass whose
-   request fails is logged and the next pass tries again; a message
+   10 s apart (about 50 s), whatever the early passes find. Each request
+   times out after 10 s, so a stalled mailcatcher cannot hold up the
+   rest of Cleanup. A pass whose request fails is logged and the next
+   pass tries again; a message
    whose `DELETE` failed still matches, so the next pass retries it:
 
    ```bash
@@ -439,11 +464,11 @@ Run it once the run ends, failed runs included. Start the shell call with
    for (let pass = 1; pass <= 6; pass++) {
      lastPassFailed = false;
      try {
-       const res = await fetch('http://localhost:1080/messages');
+       const res = await fetch('http://localhost:1080/messages', { signal: AbortSignal.timeout(10000) });
        if (!res.ok) throw new Error('GET /messages ' + res.status);
        const mine = (await res.json()).filter((m) => m.id > mailFloor && m.recipients.some((r) => users.includes(norm(r.replace(/[<>\s]/g, '')))));
        for (const m of mine) {
-         const status = (await fetch('http://localhost:1080/messages/' + m.id, { method: 'DELETE' })).status;
+         const status = (await fetch('http://localhost:1080/messages/' + m.id, { method: 'DELETE', signal: AbortSignal.timeout(10000) })).status;
          console.log('pass', pass, 'DELETE', m.id, status);
          if (status >= 300) lastPassFailed = true;
        }
