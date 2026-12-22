@@ -48,9 +48,9 @@ export const Mobile: Story = {
       export_url: 'https://example.com/exports/user-data-12345.zip',
     },
   },
-  parameters: {
+  globals: {
     viewport: {
-      defaultViewport: 'mobile1',
+      value: 'mobile1',
     },
   },
 };

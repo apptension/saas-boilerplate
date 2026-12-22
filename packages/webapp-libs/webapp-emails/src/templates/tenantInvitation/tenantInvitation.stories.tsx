@@ -53,9 +53,9 @@ export const Mobile: Story = {
     token: 'invitation-token-abc123',
     tenantMembershipId: 'membership-12345',
   },
-  parameters: {
+  globals: {
     viewport: {
-      defaultViewport: 'mobile1',
+      value: 'mobile1',
     },
   },
 };

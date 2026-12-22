@@ -1,5 +1,5 @@
 // Stub for @storybook/addon-actions
-// Provides a simple implementation for Storybook 10 compatibility
+// Provides a simple implementation for Storybook 11 compatibility
 
 /**
  * Creates an action handler that logs to console and Storybook actions panel

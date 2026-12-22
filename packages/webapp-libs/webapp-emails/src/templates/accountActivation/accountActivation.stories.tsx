@@ -53,9 +53,9 @@ export const Mobile: Story = {
     token: 'abc123-activation-token',
     userId: 'user-12345',
   },
-  parameters: {
+  globals: {
     viewport: {
-      defaultViewport: 'mobile1',
+      value: 'mobile1',
     },
   },
 };
