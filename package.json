@@ -5,7 +5,8 @@
   "private": true,
   "packageManager": "pnpm@10.26.2",
   "engines": {
-    "node": ">=22.19.0"
+    "node": ">=22.19.0",
+    "pnpm": "10.x"
   },
   "scripts": {
     "prepare": "husky install",
