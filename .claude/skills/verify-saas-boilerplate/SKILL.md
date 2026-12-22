@@ -474,8 +474,13 @@ Cleanup never touches `.verification-evidence/`.
 Run it once the run ends, failed runs included. Start the shell call with
 `. .verification-evidence/<RUN_ID>/env.sh`.
 
-1. Delete the run's test users and their default tenants by exact email,
-   and nothing else. GraphQL ids are hashids, so match on the email as
+1. Delete the run's test users by exact email, and with them every tenant
+   they created: their default tenants explicitly, and organizations such
+   as the tenants recipe's through `Tenant.creator`'s `on_delete=CASCADE`
+   (`packages/backend/apps/multitenancy/models.py`). Only an account in
+   `testUsers` can be a creator here, so nothing else is deleted. The
+   command prints every such tenant before deleting; put that line in
+   `run.md`. GraphQL ids are hashids, so match on the email as
    Django stores it: `normalize_email` lowercases the domain and keeps the
    local part's case, so `Alice@example.com` and `alice@example.com` are
    two users, and a case-blind match could delete both:
@@ -492,13 +497,15 @@ Run it once the run ends, failed runs included. Start the shell call with
    emails = json.load(sys.stdin)
    User = get_user_model()
    owned = User.objects.filter(email__in=[User.objects.normalize_email(e.strip()) for e in emails])
+   print('tenants:', list(Tenant.objects.filter(creator__in=owned).values_list('id', 'type', 'name')))
    print(Tenant.objects.filter(creator__in=owned, type='default').delete())
    print(owned.delete())"
    ```
 
 2. Delete every email this run sent to a test user, that is, above
-   `mailFloor`. Without `mailFloor` the filter matches nothing, so no
-   mail is deleted. Addresses are compared as Django stores them, domain
+   `mailFloor`. If `mailFloor` is missing, `null` or anything but a
+   nonnegative integer, the command deletes nothing and exits 1: record
+   the floor first (Helpers). Addresses are compared as Django stores them, domain
    lowercased and local part as is, so mail to `Alice@example.com` is
    never taken for mail to `alice@example.com`. Celery may still be
    sending mail from a run that failed midway, so the pass runs 6 times,
@@ -512,6 +519,7 @@ Run it once the run ends, failed runs included. Start the shell call with
    node --input-type=module -e "
    import { readFileSync } from 'node:fs';
    const { testUsers, mailFloor } = JSON.parse(readFileSync('$EV/owned.json', 'utf8'));
+   if (!Number.isInteger(mailFloor) || mailFloor < 0) { console.log('mailFloor is ' + JSON.stringify(mailFloor) + ', not a nonnegative integer: no mail deleted'); process.exit(1); }
    const norm = (e) => { const at = e.lastIndexOf('@'); return at < 0 ? e : e.slice(0, at) + e.slice(at).toLowerCase(); };
    const users = testUsers.map((u) => norm(u.trim()));
    let lastPassFailed = false;
