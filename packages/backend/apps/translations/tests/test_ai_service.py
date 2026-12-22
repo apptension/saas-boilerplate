@@ -2,7 +2,9 @@
 Tests for AI translation service.
 """
 
+import httpx
 import pytest
+from openai import BadRequestError
 from unittest.mock import Mock, patch, MagicMock
 
 from apps.translations.ai_service import AITranslationService, TranslationResult, is_openai_configured
@@ -151,6 +153,39 @@ class TestAITranslationService:
         assert len(results) == 1
         assert results[0].success is False
         assert 'rate limit' in results[0].error
+
+    @patch('openai.OpenAI')
+    @patch('apps.translations.ai_service.settings')
+    def test_translate_batch_retries_without_temperature(self, mock_settings, mock_openai):
+        """Reasoning models (GPT-5) reject `temperature`: retry once without it."""
+        mock_settings.OPENAI_API_KEY = 'sk-test-key'
+        mock_settings.OPENAI_MODEL = 'gpt-5-mini'
+
+        request = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+        body = {
+            "message": "Unsupported value: 'temperature' does not support 0.3 with this model.",
+            "type": "invalid_request_error",
+            "param": "temperature",
+            "code": "unsupported_value",
+        }
+        temperature_error = BadRequestError(body["message"], response=httpx.Response(400, request=request), body=body)
+        mock_response = Mock()
+        mock_response.choices = [Mock(message=Mock(content='{"translations": {"key1": "Witaj"}}'))]
+        mock_client = Mock()
+        mock_client.chat.completions.create.side_effect = [temperature_error, mock_response]
+        mock_openai.return_value = mock_client
+
+        service = AITranslationService()
+        results = service.translate_batch(
+            keys_with_text=[{'key': 'key1', 'text': 'Hello'}], source_locale='en', target_locale='pl'
+        )
+
+        assert len(results) == 1
+        assert results[0].success is True
+        assert results[0].translated_text == 'Witaj'
+        first_call, second_call = mock_client.chat.completions.create.call_args_list
+        assert first_call.kwargs["temperature"] == 0.3
+        assert "temperature" not in second_call.kwargs
 
     def test_translate_batch_empty_list(self):
         """Should handle empty input list."""
