@@ -1,0 +1,177 @@
+name: Issue intake
+
+on:
+  issues:
+    types: [opened]
+
+permissions: {}
+
+concurrency:
+  group: issue-intake-${{ github.event.issue.number }}
+
+jobs:
+  validate-provider:
+    name: Validate provider
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check ISSUE_INTAKE_PROVIDER
+        env:
+          PROVIDER: ${{ vars.ISSUE_INTAKE_PROVIDER }}
+        run: |
+          case "$PROVIDER" in
+            codex) ;;
+            claude) echo "::error::ISSUE_INTAKE_PROVIDER 'claude' has no job wired yet, set it to 'codex'"; exit 1 ;;
+            *) echo "::error::ISSUE_INTAKE_PROVIDER must be 'codex', got '$PROVIDER'"; exit 1 ;;
+          esac
+
+  codex-analysis:
+    name: Codex analysis
+    needs: validate-provider
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: code-review
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      verdict: ${{ steps.codex.outputs.final-message }}
+    steps:
+      - name: Check out prompt and schema
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/workflows/prompts
+
+      - name: Fetch issue, open issues and labels
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          mkdir -p intake
+          gh issue view "$ISSUE" --json number,title,body,labels,author \
+            | jq '{number, title, body, labels: [.labels[].name], author: .author.login}' > intake/issue.json
+          gh issue list --state open --limit 1000 --json number,title,body,labels \
+            | jq --argjson n "$ISSUE" \
+              'map(select(.number != $n) | {number, title, body: ((.body // "")[:2000]), labels: [.labels[].name]})' \
+              > intake/open-issues.json
+          gh label list --limit 1000 --json name,description > intake/labels.json
+          echo "Open issues to compare: $(jq length intake/open-issues.json)"
+
+      - name: Run Codex intake
+        id: codex
+        uses: openai/codex-action@7c536bb5d85a1862fb9196883f1e73ac7f857114 # v1.15
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          codex-version: 0.175.0
+          prompt-file: .github/workflows/prompts/issue-intake.md
+          output-schema-file: .github/workflows/prompts/issue-intake.schema.json
+          sandbox: read-only
+          safety-strategy: drop-sudo
+          allow-users: '*'
+
+  apply:
+    name: Apply verdict
+    needs: codex-analysis
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check out verdict scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/workflows/scripts
+
+      - name: Decide actions
+        id: decide
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          VERDICT: ${{ needs.codex-analysis.outputs.verdict }}
+        with:
+          script: |
+            const path = require('path');
+            const { decideIntakeActions } = require(
+              path.join(process.env.GITHUB_WORKSPACE, '.github/workflows/scripts/issue-intake-verdict.js')
+            );
+
+            const issue_number = context.payload.issue.number;
+            const { owner, repo } = context.repo;
+            const { data: issue } = await github.rest.issues.get({ owner, repo, issue_number });
+            const open = await github.paginate(github.rest.issues.listForRepo, { owner, repo, state: 'open', per_page: 100 });
+            const labels = await github.paginate(github.rest.issues.listLabelsForRepo, { owner, repo, per_page: 100 });
+
+            const decision = decideIntakeActions(process.env.VERDICT || '', {
+              issueNumber: issue_number,
+              issue: {
+                state: issue.state,
+                locked: issue.locked,
+                labels: issue.labels.map((l) => (typeof l === 'string' ? l : l.name)),
+              },
+              openIssueNumbers: open.filter((i) => !i.pull_request).map((i) => i.number),
+              repoLabels: labels.map((l) => l.name),
+            });
+
+            for (const warning of decision.warnings || []) core.warning(warning);
+            if (decision.error) {
+              core.setFailed(`Invalid verdict, issue left untouched: ${decision.error}`);
+              return;
+            }
+            core.info(`Decision for #${issue_number}: ${JSON.stringify(decision)}`);
+            core.setOutput('action', decision.action);
+            core.setOutput('duplicate_of', decision.duplicateOf ? String(decision.duplicateOf) : '');
+            core.setOutput('comment', decision.comment || '');
+            core.setOutput('labels', (decision.labels || []).join(','));
+
+      - name: Apply to the triggering issue
+        if: steps.decide.outputs.action != 'none'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          ACTION: ${{ steps.decide.outputs.action }}
+          DUPLICATE_OF: ${{ steps.decide.outputs.duplicate_of }}
+          COMMENT: ${{ steps.decide.outputs.comment }}
+          LABELS: ${{ steps.decide.outputs.labels }}
+        run: |
+          case "$ACTION" in
+            close-duplicate)
+              # Re-read both issues just before closing: a maintainer may have
+              # locked this one, added factory-stop, or closed the original
+              # after the decision step read them
+              CLOSABLE=$(gh api "repos/$GH_REPO/issues/$ISSUE" \
+                --jq '.state == "open" and (.locked | not) and ([.labels[].name] | index("factory-stop") | not)')
+              ORIGINAL_OPEN=$(gh api "repos/$GH_REPO/issues/$DUPLICATE_OF" --jq '.state == "open"')
+              if [ "$CLOSABLE" != true ] || [ "$ORIGINAL_OPEN" != true ]; then
+                echo "::warning::#$ISSUE changed after the decision, left untouched"
+                exit 0
+              fi
+              # Close before commenting: `gh issue close --comment` posts the
+              # comment first, which leaves a false "Closed" comment on an
+              # open issue when the close fails
+              gh issue close "$ISSUE" --reason duplicate --duplicate-of "$DUPLICATE_OF"
+              gh issue comment "$ISSUE" --body "$COMMENT"
+              if [ -n "$LABELS" ]; then gh issue edit "$ISSUE" --add-label "$LABELS"; fi
+              ;;
+            label)
+              gh issue edit "$ISSUE" --add-label "$LABELS"
+              ;;
+            *)
+              echo "::error::Unknown action '$ACTION'"; exit 1
+              ;;
+          esac
+
+  issue-intake:
+    name: Issue intake
+    needs: [validate-provider, codex-analysis, apply]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Fail when any job failed
+        env:
+          OK: ${{ needs.validate-provider.result == 'success' && needs.codex-analysis.result == 'success' && needs.apply.result == 'success' }}
+        run: |
+          [ "$OK" = true ] || { echo "::error::Issue intake did not finish, see the jobs above"; exit 1; }
