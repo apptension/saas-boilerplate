@@ -546,6 +546,10 @@ Run it once the run ends, failed runs included. Start the shell call with
    Exit 1 means the last pass failed and test mail may remain: report
    it in `run.md`. Mail that Celery delivers after the last pass also
    stays; `run.md` notes it when the last pass still deleted something.
+   If mailcatcher restarts during the run, its ids start again at 1, so
+   this run's later mail can sit at or below `mailFloor` and stay.
+   Mailcatcher keeps mail in memory only, so that mail goes with its next
+   restart; note the restart in `run.md`.
 
 3. Stop the webapp if this run started it. The pnpm wrapper outlives a
    plain `kill` while Nx and the GraphQL codegen watcher run under it, so
@@ -613,8 +617,10 @@ one `PASS` or `FAIL` line per step. Flags: `--email` (its domain is lowercased f
 Environment: `BASE_URL` (default `http://localhost:3000`),
 `MAILCATCHER_URL` (default `http://localhost:1080`), `HEADED=1` to watch.
 Exit 0 means every step passed, 1 a step failed, 2 bad usage or missing
-setup. The helper always writes `$EV/auth/`; before another attempt in the
-same run, move it to `$EV/auth-attempt<n>`.
+setup. The helper always writes a fresh `$EV/auth/`: an existing one
+from an earlier attempt moves to the first free `$EV/auth-attempt<n>/`
+first, so a failed retry never leaves the earlier session at
+`$EV/auth/storage-state.json`.
 
 ## Reset
 

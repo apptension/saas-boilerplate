@@ -9,7 +9,7 @@
 //   HEADED=1 to watch the browser.
 // Exit codes: 0 every step passed, 1 a step failed, 2 bad usage or missing setup.
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
@@ -68,6 +68,15 @@ const sameAddress = (recipient, address) =>
   normalizeEmail(recipient.replace(/[<>\s]/g, '')) === address;
 
 const evidenceDir = join(args.evidence, 'auth');
+// A retry must not leave an earlier attempt's storage-state.json at the path
+// the recipes load, so an existing auth/ moves to the first free
+// auth-attempt<n>/ and keeps its evidence.
+if (existsSync(evidenceDir)) {
+  let n = 1;
+  while (existsSync(`${evidenceDir}-attempt${n}`)) n += 1;
+  renameSync(evidenceDir, `${evidenceDir}-attempt${n}`);
+  console.log(`moved the earlier auth/ to auth-attempt${n}/`);
+}
 // Owner-only: the directory holds a password and a logged-in browser session.
 mkdirSync(evidenceDir, { recursive: true, mode: 0o700 });
 const steps = [];
