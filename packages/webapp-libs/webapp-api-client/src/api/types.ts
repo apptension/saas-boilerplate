@@ -1,4 +1,4 @@
-import { AxiosRequestConfig } from 'axios';
+import { InternalAxiosRequestConfig } from 'axios';
 
 export * from './auth/auth.types';
 export * from './apolloError.types';
@@ -13,9 +13,9 @@ export type FieldErrors = FieldError[];
 export type FormSubmitError<T = unknown> = { [key in keyof T | 'nonFieldErrors']?: FieldErrors };
 
 export type PendingRequest = {
-  request?: AxiosRequestConfig;
+  request?: InternalAxiosRequestConfig;
   resolve(value: any): void;
-  reject(value: any): void;
+  reject(): void;
 };
 
 export enum ApiClientEvents {
