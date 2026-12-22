@@ -15,7 +15,7 @@ export type FormSubmitError<T = unknown> = { [key in keyof T | 'nonFieldErrors']
 export type PendingRequest = {
   request?: InternalAxiosRequestConfig;
   resolve(value: any): void;
-  reject(value: any): void;
+  reject(): void;
 };
 
 export enum ApiClientEvents {

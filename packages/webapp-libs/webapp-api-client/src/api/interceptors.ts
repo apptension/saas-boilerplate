@@ -7,12 +7,12 @@ import { ApiClientEvents, PendingRequest } from './types';
 
 let pendingRequests: PendingRequest[] = [];
 
-function delayRequest(request?: InternalAxiosRequestConfig) {
+function delayRequest(error: AxiosError) {
   return new Promise((resolve, reject) => {
     pendingRequests.push({
-      request,
+      request: error.config,
       resolve,
-      reject,
+      reject: () => reject(error),
     });
   });
 }
@@ -28,11 +28,10 @@ export const createRefreshTokenInterceptor = (props?: CreateRefreshTokenIntercep
 
     // The retry goes through the global axios instance, which has neither the client's request
     // interceptor nor this one: set the refreshed token here and end a 401 in a forced logout.
-    const retryRequest = async (request?: InternalAxiosRequestConfig): Promise<AxiosResponse> => {
+    const retryRequest = async (request?: InternalAxiosRequestConfig, accessToken?: string): Promise<AxiosResponse> => {
       const headers = new AxiosHeaders(request?.headers);
-      const token = localStorage.getItem('token');
-      if (token) {
-        headers.set('Authorization', `Bearer ${token}`);
+      if (accessToken) {
+        headers.set('Authorization', `Bearer ${accessToken}`);
       }
       try {
         return await axios.request({ ...request, headers, baseURL: '/' });
@@ -56,18 +55,23 @@ export const createRefreshTokenInterceptor = (props?: CreateRefreshTokenIntercep
 
     try {
       const isRequestQueueEmpty = pendingRequests.length === 0;
-      const requestPromise = delayRequest(error.config);
+      const requestPromise = delayRequest(error);
 
       if (isRequestQueueEmpty) {
-        await refreshToken();
+        const tokens = await refreshToken();
         for (const { request, resolve } of pendingRequests) {
-          resolve(retryRequest(request));
+          resolve(retryRequest(request, tokens?.access));
         }
         pendingRequests = [];
       }
       return requestPromise;
     } catch (ex) {
+      // The first request started the refresh and is rejected by forceLogout below.
+      const [, ...waitingRequests] = pendingRequests;
       pendingRequests = [];
+      for (const { reject } of waitingRequests) {
+        reject();
+      }
       return forceLogout();
     }
   },

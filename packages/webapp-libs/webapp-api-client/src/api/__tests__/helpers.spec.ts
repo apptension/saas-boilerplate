@@ -89,6 +89,25 @@ describe('api', () => {
           });
         });
 
+        describe('token refresh fails', () => {
+          it('should reject every queued request with its own error and request one forced logout', async () => {
+            const emitter = new Emitter();
+            const onForceLogout = jest.fn();
+            emitter.addEventListener(ApiClientEvents.FORCE_LOGOUT_REQUESTED, onForceLogout);
+            const { onRejected } = createRefreshTokenInterceptor({ emitter });
+            const firstError = createAxiosError(StatusCodes.UNAUTHORIZED);
+            const secondError = createAxiosError(StatusCodes.UNAUTHORIZED);
+            apiPostSpy.mockRejectedValue(createAxiosError(StatusCodes.UNAUTHORIZED));
+
+            await Promise.all([
+              expect(onRejected(firstError)).rejects.toBe(firstError),
+              expect(onRejected(secondError)).rejects.toBe(secondError),
+            ]);
+            expect(onForceLogout).toHaveBeenCalledTimes(1);
+            expect(axiosRequestSpy).not.toHaveBeenCalled();
+          });
+        });
+
         describe('request was sent with an expired Bearer token and no cookie', () => {
           const expiredError = createAxiosError(StatusCodes.UNAUTHORIZED, { Authorization: 'Bearer expired-access' });
 
@@ -109,6 +128,19 @@ describe('api', () => {
             const retryConfig = axiosRequestSpy.mock.calls[0][0];
             expect(retryConfig.headers.get('Authorization')).toBe('Bearer new-access');
             expect(expiredError.config?.headers.get('Authorization')).toBe('Bearer expired-access');
+          });
+
+          it('should retry with the refreshed access token when storage rejects the write', async () => {
+            const setItemSpy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+              throw new Error('QuotaExceededError');
+            });
+            axiosRequestSpy.mockResolvedValue({ status: StatusCodes.OK, data: {} } as AxiosResponse);
+
+            await interceptor.onRejected(expiredError);
+            setItemSpy.mockRestore();
+
+            const retryConfig = axiosRequestSpy.mock.calls[0][0];
+            expect(retryConfig.headers.get('Authorization')).toBe('Bearer new-access');
           });
 
           it('should request a forced logout when the retry gets 401 too', async () => {
