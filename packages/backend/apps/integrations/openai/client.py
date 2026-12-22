@@ -13,6 +13,33 @@ OPEN_AI_API_ERROR_MSG = "OpenAI service is currently unavailable. Please try aga
 HTTP_BAD_REQUEST = 400
 
 
+def _is_unsupported_temperature_error(error: Exception) -> bool:
+    """True for a 400 that rejects the `temperature` parameter (GPT-5 and other reasoning models)."""
+    if getattr(error, "status_code", None) != HTTP_BAD_REQUEST:
+        return False
+    param = getattr(error, "param", None)
+    if param is not None:
+        return param == "temperature"
+    return "temperature" in str(error).lower()
+
+
+def create_chat_completion(client, **params):
+    """
+    Call chat completions, dropping `temperature` and retrying once when the model rejects it.
+
+    Reasoning models (GPT-5 family, o-series) only accept the default temperature and answer
+    400 `unsupported_value` with `param: temperature` otherwise.
+    """
+    try:
+        return client.chat.completions.create(**params)
+    except Exception as error:
+        if "temperature" not in params or not _is_unsupported_temperature_error(error):
+            raise
+        logger.info(f"Model {params.get('model')} does not support temperature, retrying without it")
+        retry_params = {key: value for key, value in params.items() if key != "temperature"}
+        return client.chat.completions.create(**retry_params)
+
+
 class OpenAIClient:
     # Initialize OpenAI client (singleton pattern)
     _client = None
@@ -124,7 +151,7 @@ Separate ideas with ---"""
                         # If that fails, fall back to max_tokens (for older models)
                         try:
                             api_params["max_completion_tokens"] = 2000
-                            result = client.chat.completions.create(**api_params)
+                            result = create_chat_completion(client, **api_params)
                             logger.info("Successfully used max_completion_tokens parameter")
                         except Exception as param_error:
                             error_str = str(param_error).lower()
@@ -139,7 +166,7 @@ Separate ideas with ---"""
                                 )
                                 api_params.pop("max_completion_tokens", None)
                                 api_params["max_tokens"] = 2000
-                                result = client.chat.completions.create(**api_params)
+                                result = create_chat_completion(client, **api_params)
                                 logger.info("Successfully used max_tokens parameter")
                             else:
                                 # Re-raise if it's a different error

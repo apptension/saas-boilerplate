@@ -7752,7 +7752,7 @@
     "defaultMessage": "Activa ahora"
   },
   "Sessions / All Sessions Revoked": {
-    "defaultMessage": "Se han cerrado todas las demás sesiones."
+    "defaultMessage": "{count, plural, =0 {No se ha cerrado ninguna sesión.} =1 {Se ha cerrado 1 sesión.} one {Se ha cerrado # sesión.} many {Se han cerrado # de sesiones.} other {Se han cerrado # sesiones.}}"
   },
   "Sessions / Current": {
     "defaultMessage": "Actual"

@@ -12,6 +12,8 @@ from dataclasses import dataclass
 
 from django.conf import settings
 
+from apps.integrations.openai.client import create_chat_completion
+
 logger = logging.getLogger(__name__)
 
 
@@ -125,7 +127,8 @@ class AITranslationService:
         prompt = self._build_translation_prompt(keys_with_text, source_lang, target_lang, app_context)
 
         try:
-            response = self.client.chat.completions.create(
+            response = create_chat_completion(
+                self.client,
                 model=self.model,
                 messages=[
                     {"role": "system", "content": self._get_system_prompt(source_lang, target_lang)},
