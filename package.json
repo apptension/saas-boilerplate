@@ -80,6 +80,7 @@
     "lint-staged": "^15.2.2",
     "nx": "19.6.0",
     "nx-cloud": "18.0.1",
+    "playwright": "1.66.1",
     "plop": "^4.0.1",
     "prettier": "^3.7.0",
     "prettier-plugin-tailwindcss": "^0.5.14",
