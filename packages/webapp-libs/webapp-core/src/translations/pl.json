@@ -7752,7 +7752,7 @@
     "defaultMessage": "Aktywna teraz"
   },
   "Sessions / All Sessions Revoked": {
-    "defaultMessage": "Wszystkie inne sesje zostały wylogowane."
+    "defaultMessage": "{count, plural, =0 {Nie wylogowano żadnej sesji.} =1 {Wylogowano 1 sesję.} one {Wylogowano # sesję.} few {Wylogowano # sesje.} many {Wylogowano # sesji.} other {Wylogowano # sesji.}}"
   },
   "Sessions / Current": {
     "defaultMessage": "Bieżąca"

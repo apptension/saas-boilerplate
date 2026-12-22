@@ -7752,7 +7752,7 @@
     "defaultMessage": "当前活动"
   },
   "Sessions / All Sessions Revoked": {
-    "defaultMessage": "所有其他会话已退出登录。"
+    "defaultMessage": "{count, plural, =0 {没有会话退出登录。} =1 {1 个会话已退出登录。} other {# 个会话已退出登录。}}"
   },
   "Sessions / Current": {
     "defaultMessage": "当前"

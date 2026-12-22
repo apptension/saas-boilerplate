@@ -7752,7 +7752,7 @@
     "defaultMessage": "अभी सक्रिय"
   },
   "Sessions / All Sessions Revoked": {
-    "defaultMessage": "अन्य सभी सेशन से साइन आउट कर दिया गया है।"
+    "defaultMessage": "{count, plural, =0 {किसी भी सेशन से साइन आउट नहीं किया गया।} =1 {1 सेशन से साइन आउट कर दिया गया है।} one {# सेशन से साइन आउट कर दिया गया है।} other {# सेशन से साइन आउट कर दिया गया है।}}"
   },
   "Sessions / Current": {
     "defaultMessage": "वर्तमान"
