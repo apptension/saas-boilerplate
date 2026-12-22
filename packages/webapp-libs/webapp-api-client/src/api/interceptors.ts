@@ -21,8 +21,18 @@ type CreateRefreshTokenInterceptorProps = { emitter?: Emitter };
 export const createRefreshTokenInterceptor = (props?: CreateRefreshTokenInterceptorProps) => ({
   onFulfilled: (response: AxiosResponse) => response,
   onRejected: async (error: AxiosError) => {
-    const forceLogout = () => {
+    // Several retries can fail after one refresh: request the logout only once.
+    const logout = { isRequested: false };
+    const requestLogout = (): void => {
+      if (logout.isRequested) {
+        return;
+      }
+      logout.isRequested = true;
       props?.emitter?.dispatchEvent(ApiClientEvents.FORCE_LOGOUT_REQUESTED, {});
+    };
+
+    const forceLogout = () => {
+      requestLogout();
       return Promise.reject(error);
     };
 
@@ -37,7 +47,7 @@ export const createRefreshTokenInterceptor = (props?: CreateRefreshTokenIntercep
         return await axios.request({ ...request, headers, baseURL: '/' });
       } catch (retryError) {
         if (isAxiosError(retryError) && retryError.response?.status === StatusCodes.UNAUTHORIZED) {
-          props?.emitter?.dispatchEvent(ApiClientEvents.FORCE_LOGOUT_REQUESTED, {});
+          requestLogout();
         }
         throw retryError;
       }

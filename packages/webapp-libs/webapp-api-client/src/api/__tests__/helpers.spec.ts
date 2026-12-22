@@ -153,6 +153,22 @@ describe('api', () => {
             await expect(createRefreshTokenInterceptor({ emitter }).onRejected(expiredError)).rejects.toBe(retryError);
             expect(onForceLogout).toHaveBeenCalledTimes(1);
           });
+
+          it('should request one forced logout when several retries get 401', async () => {
+            const emitter = new Emitter();
+            const onForceLogout = jest.fn();
+            emitter.addEventListener(ApiClientEvents.FORCE_LOGOUT_REQUESTED, onForceLogout);
+            const { onRejected } = createRefreshTokenInterceptor({ emitter });
+            const retryError = createAxiosError(StatusCodes.UNAUTHORIZED, { Authorization: 'Bearer new-access' });
+            axiosRequestSpy.mockRejectedValue(retryError);
+
+            await Promise.all([
+              expect(onRejected(expiredError)).rejects.toBe(retryError),
+              expect(onRejected(createAxiosError(StatusCodes.UNAUTHORIZED))).rejects.toBe(retryError),
+            ]);
+            expect(axiosRequestSpy).toHaveBeenCalledTimes(2);
+            expect(onForceLogout).toHaveBeenCalledTimes(1);
+          });
         });
       });
     });
