@@ -33,7 +33,8 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 
-from .views import get_navigator_system_prompt, get_tool_display_name
+from apps.integrations.openai.client import create_chat_completion
+from .views import get_completion_kwargs, get_navigator_system_prompt, get_tool_display_name
 
 
 class AiAssistantConsumer(AsyncJsonWebsocketConsumer):
@@ -229,18 +230,9 @@ class AiAssistantConsumer(AsyncJsonWebsocketConsumer):
             await self.send_json({"type": "status", "message": "Analyzing your question..."})
 
             # Call OpenAI
-            completion_kwargs = {
-                "model": "gpt-4o",
-                "messages": messages,
-                "temperature": 0.7,
-                "max_tokens": 2000,
-            }
+            completion_kwargs = get_completion_kwargs(messages, openai_tools)
 
-            if openai_tools:
-                completion_kwargs["tools"] = openai_tools
-                completion_kwargs["tool_choice"] = "auto"
-
-            response = await sync_to_async(self.openai_client.chat.completions.create)(**completion_kwargs)
+            response = await sync_to_async(create_chat_completion)(self.openai_client, **completion_kwargs)
 
             assistant_message = response.choices[0].message
             tools_used = []
@@ -331,7 +323,7 @@ class AiAssistantConsumer(AsyncJsonWebsocketConsumer):
                 await self.send_json({"type": "status", "message": "Processing data..."})
 
                 # Get next response
-                response = await sync_to_async(self.openai_client.chat.completions.create)(**completion_kwargs)
+                response = await sync_to_async(create_chat_completion)(self.openai_client, **completion_kwargs)
                 assistant_message = response.choices[0].message
 
             # Stream final response

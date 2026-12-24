@@ -28,6 +28,7 @@ from rest_framework import status
 from rest_framework.throttling import UserRateThrottle
 from openai import OpenAI
 
+from apps.integrations.openai.client import create_chat_completion
 from apps.multitenancy.models import Tenant, TenantMembership, user_has_permission, get_user_permissions_for_tenant
 
 logger = logging.getLogger(__name__)
@@ -649,6 +650,27 @@ def get_navigator_system_prompt() -> str:
     return NAVIGATOR_SYSTEM_PROMPT_TEMPLATE.format(today_date=today)
 
 
+def get_completion_kwargs(messages: list, openai_tools: Optional[list]) -> dict:
+    """Build the chat completion parameters for the model configured in OPENAI_MODEL."""
+    completion_kwargs = {
+        "model": settings.OPENAI_MODEL,
+        "messages": messages,
+        "temperature": 0.7,
+        # Replaces max_tokens, which reasoning models reject
+        "max_completion_tokens": 2000,
+    }
+
+    if openai_tools:
+        completion_kwargs["tools"] = openai_tools
+        completion_kwargs["tool_choice"] = "auto"
+
+        # Chat Completions accepts tools on gpt-6-luna only when reasoning is off. Older models reject this value.
+        if settings.OPENAI_MODEL.startswith("gpt-6-luna"):
+            completion_kwargs["reasoning_effort"] = "none"
+
+    return completion_kwargs
+
+
 class EntityTracker:
     """
     Tracks entities (items) from tool results to enable automatic link injection in AI responses.
@@ -981,18 +1003,9 @@ class MCPChatView(APIView):
             yield self._sse_event("status", {"message": "Analyzing your question..."})
 
             # Initial call to OpenAI
-            completion_kwargs = {
-                "model": "gpt-4o",
-                "messages": messages,
-                "temperature": 0.7,
-                "max_tokens": 2000,
-            }
+            completion_kwargs = get_completion_kwargs(messages, openai_tools)
 
-            if openai_tools:
-                completion_kwargs["tools"] = openai_tools
-                completion_kwargs["tool_choice"] = "auto"
-
-            response = openai_client.chat.completions.create(**completion_kwargs)
+            response = create_chat_completion(openai_client, **completion_kwargs)
             assistant_message = response.choices[0].message
 
             # Handle tool calls
@@ -1109,7 +1122,7 @@ class MCPChatView(APIView):
                 yield self._sse_event("status", {"message": "Processing data..."})
 
                 # Get next response
-                response = openai_client.chat.completions.create(**completion_kwargs)
+                response = create_chat_completion(openai_client, **completion_kwargs)
                 assistant_message = response.choices[0].message
 
             # Stream final response word-by-word for typewriter effect
