@@ -216,6 +216,8 @@ services:
       # MCP Server for AI Assistant (optional)
       - MCP_SERVER_URL=http://mcp-server:4000
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      # No value here: Compose leaves the variable out when unset, so the default from settings.py applies
+      - OPENAI_MODEL
     volumes:
       - media_data:/app/media
     networks:
