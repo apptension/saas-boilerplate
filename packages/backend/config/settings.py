@@ -349,6 +349,7 @@ AUTH_USER_MODEL = "users.User"
 AUTHENTICATION_BACKENDS = (
     "social_core.backends.google.GoogleOAuth2",
     "social_core.backends.facebook.FacebookOAuth2",
+    "apps.users.anyoauth.AnyOAuthOAuth2",
     "django.contrib.auth.backends.ModelBackend",
 )
 
@@ -513,6 +514,10 @@ SOCIAL_AUTH_FACEBOOK_SCOPE = ["email", "public_profile"]
 SOCIAL_AUTH_FACEBOOK_PROFILE_EXTRA_PARAMS = {
     "fields": "id, name, email",
 }
+SOCIAL_AUTH_ANYOAUTH_KEY = env("SOCIAL_AUTH_ANYOAUTH_KEY", default="")
+SOCIAL_AUTH_ANYOAUTH_SECRET = env("SOCIAL_AUTH_ANYOAUTH_SECRET", default="")
+SOCIAL_AUTH_ANYOAUTH_PROVIDER = env("SOCIAL_AUTH_ANYOAUTH_PROVIDER", default="google")
+SOCIAL_AUTH_ANYOAUTH_BASE_URL = env("SOCIAL_AUTH_ANYOAUTH_BASE_URL", default="https://api.anyoauth.com")
 SOCIAL_AUTH_LOGIN_ERROR_URL = "/"
 SOCIAL_AUTH_FIELDS_STORED_IN_SESSION = ["locale"]
 

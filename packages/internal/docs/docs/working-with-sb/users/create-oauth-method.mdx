@@ -40,6 +40,28 @@ SOCIAL_AUTH_FACEBOOK_SCOPE = ['email']
 For more detailed overview on [this](https://python-social-auth.readthedocs.io/en/latest/backends/facebook.html#facebook) and other backends integrations, please follow the related documentation.
 :::
 
+## Built-in AnyOAuth provider
+
+AnyOAuth is an OAuth 2.0 broker for Google, GitHub and passwordless email. The backend ships with an
+`anyoauth` python-social-auth backend (`apps.users.anyoauth.AnyOAuthOAuth2`) that uses state and PKCE
+S256, reads the profile from `/v1/profile` and uses the project-scoped `subject` as the provider UID.
+
+1. Create an AnyOAuth project and register the exact callback:
+   `https://api.DOMAIN/auth/social/complete/anyoauth/`.
+2. Set the credentials and upstream provider in the backend environment:
+
+```bash
+SOCIAL_AUTH_ANYOAUTH_KEY=your-client-id
+SOCIAL_AUTH_ANYOAUTH_SECRET=your-client-secret
+SOCIAL_AUTH_ANYOAUTH_PROVIDER=google # google, github or email
+```
+
+3. Start the flow at `/auth/social/login/anyoauth/` (or add `AnyOAuth = 'anyoauth'` to the
+   `OAuthProvider` enum and a button to `SocialLoginButtons`).
+
+The returned profile has the shape `{ subject, provider, providerSubject, name, username, email,
+emailVerified, avatarUrl }`. AnyOAuth is OAuth 2.0, not OIDC; no ID token is consumed.
+
 ## Add a new social login button in webapp
 
 In order to use social login provider in webapp that is different from configured out of the box you need to modify code
