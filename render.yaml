@@ -198,6 +198,14 @@ services:
         sync: false
       - key: SOCIAL_AUTH_FACEBOOK_SECRET
         sync: false
+      - key: SOCIAL_AUTH_ANYOAUTH_KEY
+        sync: false
+      - key: SOCIAL_AUTH_ANYOAUTH_SECRET
+        sync: false
+      - key: SOCIAL_AUTH_ANYOAUTH_PROVIDER
+        sync: false
+      - key: SOCIAL_AUTH_ANYOAUTH_BASE_URL
+        sync: false
       - key: SOCIAL_AUTH_ALLOWED_REDIRECT_HOSTS
         sync: false
       
